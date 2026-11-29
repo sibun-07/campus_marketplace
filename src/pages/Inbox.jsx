@@ -1,105 +1,152 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import { MessageSquare, ArrowRight } from 'lucide-react';
+import { MessageSquare, ArrowRight, Loader2, ArrowLeft } from 'lucide-react';
 
 export default function Inbox() {
   const { user } = useAuth();
   const [conversations, setConversations] = useState([]);
   const [loading, setLoading] = useState(true);
-  const navigate = useNavigate();
 
   useEffect(() => {
-    if (!user) return;
-
     const fetchConversations = async () => {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('conversations')
-        .select(`
-          id,
-          updated_at,
-          listings (id, title, price, images),
-          buyer:profiles!conversations_buyer_id_fkey(id, full_name),
-          seller:profiles!conversations_seller_id_fkey(id, full_name)
-        `)
-        .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
-        .order('updated_at', { ascending: false });
+      if (!user) {
+        setLoading(false);
+        return;
+      }
 
-      if (!error) setConversations(data || []);
-      setLoading(false);
+      try {
+        setLoading(true);
+        const { data, error } = await supabase
+          .from('messages')
+          .select('*')
+          .or(`sender_id.eq.${user.id},receiver_id.eq.${user.id}`)
+          .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        const grouped = new Map();
+        (data || []).forEach((msg) => {
+          const otherId =
+            msg.sender_id === user.id ? msg.receiver_id : msg.sender_id;
+          const key = `${otherId}_${msg.listing_id || 'general'}`;
+          if (!grouped.has(key)) {
+            grouped.set(key, {
+              key,
+              otherId,
+              listingId: msg.listing_id,
+              lastMessage: msg.content,
+              createdAt: msg.created_at
+            });
+          }
+        });
+
+        setConversations(Array.from(grouped.values()));
+      } catch (err) {
+        console.error('Error loading inbox:', err);
+      } finally {
+        setLoading(false);
+      }
     };
 
     fetchConversations();
   }, [user]);
 
-  if (!user) {
-    return (
-      <div className="text-center py-20 text-slate-400">
-        Please sign in to access your inbox.
-      </div>
-    );
-  }
-
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-white">Messages & Offers</h1>
-        <p className="text-sm text-slate-400">Chat with campus buyers and sellers</p>
-      </div>
+    <div className="min-h-screen bg-[#09090B] text-zinc-100">
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
+              Messages & Offers
+            </h1>
+            <p className="text-xs text-zinc-400 mt-1">
+              Chat with campus buyers and sellers without sharing phone numbers.
+            </p>
+          </div>
 
-      {loading ? (
-        <div className="text-center py-16 text-slate-500 text-sm">Loading chats...</div>
-      ) : conversations.length === 0 ? (
-        <div className="text-center py-16 bg-slate-900/40 rounded-2xl border border-slate-800">
-          <MessageSquare className="mx-auto text-slate-600 mb-3" size={32} />
-          <p className="text-slate-400 text-sm">No conversations yet.</p>
-          <p className="text-xs text-slate-500 mt-1">Browse items and click "Message Seller" to start one.</p>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 transition-colors"
+          >
+            <ArrowLeft size={14} />
+            <span>Marketplace</span>
+          </Link>
         </div>
-      ) : (
-        <div className="space-y-3">
-          {conversations.map((convo) => {
-            const isSeller = convo.seller?.id === user.id;
-            const counterpartName = isSeller ? convo.buyer?.full_name : convo.seller?.full_name;
-            const itemImage = convo.listings?.images?.[0] || 'https://via.placeholder.com/150';
 
-            return (
-              <div
-                key={convo.id}
-                onClick={() => navigate(`/chat/${convo.id}`)}
-                className="flex items-center justify-between p-4 bg-slate-900/60 hover:bg-slate-900 border border-slate-800 hover:border-slate-700 rounded-xl transition cursor-pointer group"
+        {loading ? (
+          <div className="py-20 flex flex-col items-center justify-center gap-3 text-zinc-500">
+            <Loader2 size={22} className="animate-spin text-emerald-500" />
+            <span className="text-xs font-mono uppercase tracking-wider">
+              Loading conversations...
+            </span>
+          </div>
+        ) : !user ? (
+          <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl py-16 px-6 text-center space-y-2">
+            <h3 className="text-sm font-semibold text-zinc-100">
+              Sign in to view your messages
+            </h3>
+            <p className="text-xs text-zinc-400">
+              Your campus offers and meetup chats will appear here.
+            </p>
+          </div>
+        ) : conversations.length === 0 ? (
+          <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl py-16 px-6 text-center space-y-3">
+            <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-500 flex items-center justify-center mx-auto">
+              <MessageSquare size={20} />
+            </div>
+            <h3 className="text-sm font-semibold text-zinc-100">
+              No conversations yet
+            </h3>
+            <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+              Browse campus listings and click "Message Seller" to start a chat.
+            </p>
+            <div className="pt-2">
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white transition-colors"
               >
-                <div className="flex items-center space-x-4">
-                  <img
-                    src={itemImage}
-                    alt="item"
-                    className="w-14 h-14 object-cover rounded-lg bg-slate-800 border border-slate-800"
-                  />
-                  <div>
-                    <h3 className="text-sm font-semibold text-white group-hover:text-indigo-400 transition-colors">
-                      {convo.listings?.title || 'Unknown Item'}
-                    </h3>
-                    <p className="text-xs text-slate-400 mt-0.5">
-                      {isSeller ? `Buyer: ${counterpartName}` : `Seller: ${counterpartName}`}
-                    </p>
-                    <span className="inline-block mt-1 text-xs font-semibold text-indigo-400">
-                      ₹{convo.listings?.price}
+                <span>Browse Listings</span>
+                <ArrowRight size={14} />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl divide-y divide-zinc-800 overflow-hidden">
+            {conversations.map((conv) => (
+              <Link
+                key={conv.key}
+                to={`/chat?recipient_id=${conv.otherId}${
+                  conv.listingId ? `&listing_id=${conv.listingId}` : ''
+                }`}
+                className="flex items-center justify-between gap-4 p-4 hover:bg-zinc-900 transition-colors"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-semibold text-zinc-100 truncate">
+                      Campus Peer
+                    </span>
+                    <span className="text-[10px] font-mono text-zinc-500">
+                      {conv.createdAt
+                        ? new Date(conv.createdAt).toLocaleDateString('en-IN', {
+                            day: 'numeric',
+                            month: 'short'
+                          })
+                        : ''}
                     </span>
                   </div>
+                  <p className="text-xs text-zinc-400 truncate">
+                    {conv.lastMessage}
+                  </p>
                 </div>
 
-                <div className="flex items-center space-x-3 text-slate-500 group-hover:text-white transition">
-                  <span className="text-xs">
-                    {new Date(convo.updated_at).toLocaleDateString()}
-                  </span>
-                  <ArrowRight size={16} />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+                <ArrowRight size={16} className="text-zinc-500 shrink-0" />
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

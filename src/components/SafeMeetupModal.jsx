@@ -1,70 +1,117 @@
-import { Shield, MapPin, Clock, AlertTriangle, X } from 'lucide-react';
+import { X, ShieldCheck, MapPin, CheckCircle2 } from 'lucide-react';
 
-const SAFE_LOCATIONS = [
+const CCTV_HUBS = [
   {
-    name: 'Campus 3 Central Library Entrance',
-    desc: 'Covered by 24/7 CCTV and security staff at the lobby.',
-    bestTime: '10:00 AM – 7:30 PM',
+    name: 'Campus 3 Central Library Plaza',
+    detail: 'High footfall, 24/7 security desk & CCTV coverage'
   },
   {
-    name: 'Campus 12 Food Court / Audi Point',
-    desc: 'High footfall public seating with active student crowds.',
-    bestTime: '1:00 PM – 9:00 PM',
+    name: 'Campus 12 Food Court Entrance',
+    detail: 'Open public seating, ideal for testing electronics'
   },
   {
-    name: 'KP / QC Main Entry Guard Gates',
-    desc: 'Guard posts monitor all incoming and outgoing movement.',
-    bestTime: 'Daytime only (Before 8:00 PM for QC)',
+    name: 'Campus 6 Sports Complex Gate',
+    detail: 'Spacious area for test-riding bicycles'
   },
+  {
+    name: 'KP / QC Hostel Main Gates',
+    detail: 'Warden-monitored entryways during daytime hours'
+  }
 ];
 
-export default function SafeMeetupModal({ isOpen, onClose }) {
+const SAFETY_RULES = [
+  'Inspect the item thoroughly before sending any UPI payment.',
+  'For bicycles, verify the frame serial number and original bill/lock.',
+  'Keep all negotiations inside CampusMarket chat—never share OTPs.',
+  'Meet during daylight hours (8 AM – 8 PM) at public campus hubs.'
+];
+
+export default function SafeMeetupModal({ isOpen = true, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-6 shadow-2xl relative text-slate-200">
-        
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-800/40">
-              <Shield size={18} />
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-lg bg-zinc-900 border border-zinc-800 rounded-xl p-6 text-zinc-100 max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 mb-5">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 flex items-center justify-center shrink-0">
+              <ShieldCheck size={20} />
             </div>
-            <h2 className="text-base font-bold text-white">KIIT Safe Exchange Hubs</h2>
+            <div>
+              <h2 className="text-lg font-bold text-zinc-50 tracking-tight">
+                Safe Meetup Guidelines
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Recommended CCTV-monitored exchange spots at KIIT.
+              </p>
+            </div>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
             <X size={18} />
           </button>
         </div>
 
-        <div className="mt-4 space-y-3">
-          {SAFE_LOCATIONS.map((loc) => (
-            <div key={loc.name} className="bg-slate-950 border border-slate-800/80 p-3 rounded-xl space-y-1">
-              <div className="flex items-center space-x-1 text-xs font-bold text-white">
-                <MapPin size={13} className="text-emerald-400 shrink-0" />
-                <span>{loc.name}</span>
+        {/* Verified Hubs */}
+        <div className="space-y-2.5 mb-6">
+          <h3 className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
+            Recommended Campus Hubs
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {CCTV_HUBS.map((hub) => (
+              <div
+                key={hub.name}
+                className="p-3 rounded-lg bg-zinc-950 border border-zinc-800 space-y-1"
+              >
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-100">
+                  <MapPin size={13} className="text-emerald-400 shrink-0" />
+                  <span>{hub.name}</span>
+                </div>
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  {hub.detail}
+                </p>
               </div>
-              <p className="text-[11px] text-slate-400">{loc.desc}</p>
-              <div className="flex items-center space-x-1 text-[10px] text-amber-300 font-semibold pt-0.5">
-                <Clock size={11} />
-                <span>Safe Window: {loc.bestTime}</span>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
 
-        <div className="mt-4 bg-amber-950/30 border border-amber-800/30 p-2.5 rounded-xl flex items-start space-x-2">
-          <AlertTriangle size={15} className="text-amber-400 shrink-0 mt-0.5" />
-          <p className="text-[11px] text-amber-200">
-            Never transfer full UPI payment before inspecting the item in person. Inspect physical condition, test electronics, and verify bicycle serials at the meetup point.
-          </p>
+        {/* Checklist */}
+        <div className="space-y-2.5">
+          <h3 className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
+            Exchange Checklist
+          </h3>
+          <ul className="space-y-2">
+            {SAFETY_RULES.map((rule) => (
+              <li
+                key={rule}
+                className="flex items-start gap-2.5 text-xs text-zinc-300 leading-relaxed"
+              >
+                <CheckCircle2
+                  size={14}
+                  className="text-emerald-500 shrink-0 mt-0.5"
+                />
+                <span>{rule}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <button
+          type="button"
           onClick={onClose}
-          className="mt-4 w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold transition"
+          className="mt-6 w-full py-2.5 px-4 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-sm font-semibold transition-colors cursor-pointer"
         >
-          Got it, proceed safely
+          Got It
         </button>
       </div>
     </div>

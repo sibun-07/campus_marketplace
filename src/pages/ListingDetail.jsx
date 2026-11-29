@@ -1,23 +1,24 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import ReviewModal from '../components/ReviewModal';
-import SafeMeetupModal from '../components/SafeMeetupModal';
 import PrintableNoticeModal from '../components/PrintableNoticeModal';
-import { 
-  ArrowLeft, 
-  Share2, 
-  ShieldCheck, 
-  Star, 
-  MessageSquare, 
-  Printer, 
+import SafeMeetupModal from '../components/SafeMeetupModal';
+import ReviewModal from '../components/ReviewModal';
+import {
+  ArrowLeft,
+  Printer,
+  Share2,
+  MapPin,
+  Tag,
+  GraduationCap,
   Bike,
-  BookOpen,
-  Truck,
-  RotateCcw,
+  ShieldCheck,
+  MessageSquare,
+  Star,
+  Package,
   Loader2,
-  Calendar
+  CheckCircle2
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -28,12 +29,12 @@ export default function ListingDetail() {
 
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isNoticeOpen, setIsNoticeOpen] = useState(false);
+  const [isSafetyOpen, setIsSafetyOpen] = useState(false);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
-  const [isSafeMeetupOpen, setIsSafeMeetupOpen] = useState(false);
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   useEffect(() => {
-    async function fetchListing() {
+    const fetchListing = async () => {
       try {
         setLoading(true);
         const { data, error } = await supabase
@@ -46,94 +47,96 @@ export default function ListingDetail() {
         setListing(data);
       } catch (err) {
         console.error('Error fetching listing:', err);
-        toast.error('Failed to load listing details');
-        navigate('/');
+        toast.error('Listing not found');
       } finally {
         setLoading(false);
       }
-    }
+    };
 
-    if (id) {
-      fetchListing();
-    }
-  }, [id, navigate]);
+    if (id) fetchListing();
+  }, [id]);
 
-  const handleShare = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: listing?.title || 'CampusMarket Item',
-          text: `Check out ${listing?.title} on CampusMarket!`,
-          url: window.location.href,
-        });
-      } catch (err) {
-        if (err.name !== 'AbortError') copyLinkToClipboard();
-      }
-    } else {
-      copyLinkToClipboard();
-    }
-  };
-
-  const copyLinkToClipboard = () => {
+  const handleShare = () => {
     navigator.clipboard.writeText(window.location.href);
-    toast.success('Link copied to clipboard!');
+    toast.success('Listing link copied');
   };
 
-  const handleStartChat = async () => {
+  const handleMessageSeller = () => {
     if (!user) {
-      toast.error('Please sign in to message the seller');
+      toast.info('Please sign in to message the seller');
       return;
     }
-    if (user.id === listing?.seller_id) {
-      toast.error("You cannot message yourself on your own listing!");
+    const sellerId = listing.user_id || listing.seller_id;
+    if (sellerId === user.id) {
+      toast.info('This is your own listing');
       return;
     }
-    navigate(`/chat?listing_id=${listing.id}&recipient_id=${listing.seller_id}`);
+    navigate(`/chat?listing_id=${listing.id}&recipient_id=${sellerId}`);
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-200 flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
-          <p className="text-sm text-slate-400">Loading listing details...</p>
-        </div>
+      <div className="min-h-[70vh] flex flex-col items-center justify-center gap-3 text-zinc-500">
+        <Loader2 size={24} className="animate-spin text-emerald-500" />
+        <span className="text-xs font-mono uppercase tracking-wider">
+          Loading listing details...
+        </span>
       </div>
     );
   }
 
-  if (!listing) return null;
+  if (!listing) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-20 text-center space-y-4">
+        <h2 className="text-lg font-bold text-zinc-100">Listing not found</h2>
+        <p className="text-xs text-zinc-400">
+          This item may have been sold or removed by the seller.
+        </p>
+        <Link
+          to="/"
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
+        >
+          <ArrowLeft size={14} />
+          Back to Marketplace
+        </Link>
+      </div>
+    );
+  }
 
-  const displayImage =
-    listing.image_url ||
-    listing.image ||
-    'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=1000';
+  const isBicycle = (listing.category || '').toLowerCase().includes('bicycle');
+  const discount =
+    listing.original_price && Number(listing.original_price) > Number(listing.price)
+      ? Math.round(((listing.original_price - listing.price) / listing.original_price) * 100)
+      : null;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto space-y-6">
-        
-        {/* Navigation Bar */}
-        <div className="flex items-center justify-between">
+    <div className="min-h-screen bg-[#09090B] text-zinc-100">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+        {/* Top Action Bar */}
+        <div className="flex items-center justify-between gap-4">
           <button
+            type="button"
             onClick={() => navigate(-1)}
-            className="flex items-center gap-2 text-sm text-slate-400 hover:text-white transition group py-1"
+            className="inline-flex items-center gap-2 text-xs font-medium text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
           >
-            <ArrowLeft size={16} className="transition-transform group-hover:-translate-x-1" />
+            <ArrowLeft size={15} />
             <span>Back</span>
           </button>
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => setIsPrintModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition border border-slate-700/60"
+              type="button"
+              onClick={() => setIsNoticeOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
             >
               <Printer size={14} />
               <span>Print Poster</span>
             </button>
+
             <button
+              type="button"
               onClick={handleShare}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 transition border border-slate-700/60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
             >
               <Share2 size={14} />
               <span>Share</span>
@@ -141,210 +144,202 @@ export default function ListingDetail() {
           </div>
         </div>
 
-        {/* 2-Column Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-          
-          {/* Left Column: Product Image */}
-          <div className="md:col-span-6 bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl relative">
-            <div className="w-full aspect-square bg-slate-950/60 flex items-center justify-center relative overflow-hidden">
-              <img
-                src={displayImage}
-                alt={listing.title}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.target.src = 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&q=80&w=1000';
-                }}
-              />
-              {listing.is_clearance && (
-                <div className="absolute top-4 left-4 bg-rose-600/90 backdrop-blur-md text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-lg">
-                  Clearance Deal
+        {/* Main 2-Column Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left: Product Image */}
+          <div className="lg:col-span-6">
+            <div className="aspect-[4/3] w-full rounded-xl bg-zinc-900 border border-zinc-800 overflow-hidden flex items-center justify-center">
+              {listing.image_url ? (
+                <img
+                  src={listing.image_url}
+                  alt={listing.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-zinc-600 gap-2 p-8 text-center">
+                  <Package size={36} strokeWidth={1.5} />
+                  <span className="text-xs font-mono uppercase tracking-wider text-zinc-500">
+                    No Photo Provided
+                  </span>
                 </div>
               )}
             </div>
           </div>
 
-          {/* Right Column: Listing Details */}
-          <div className="md:col-span-6 space-y-6">
-            
-            {/* Badges */}
+          {/* Right: Details & Actions */}
+          <div className="lg:col-span-6 space-y-5">
+            {/* Metadata Badges */}
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-1 text-xs font-medium rounded-md bg-indigo-950/60 border border-indigo-800/60 text-indigo-300">
-                {listing.category || 'General'}
-              </span>
-              {listing.location && (
-                <span className="px-2.5 py-1 text-xs font-medium rounded-md bg-slate-800 border border-slate-700/80 text-slate-300">
-                  📍 {listing.location}
+              {listing.category && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300">
+                  <Tag size={12} className="text-emerald-400" />
+                  {listing.category}
                 </span>
               )}
-              {listing.target_semester && listing.target_semester !== 'General' && (
-                <span className="px-2.5 py-1 text-xs font-medium rounded-md bg-purple-950/60 border border-purple-800/60 text-purple-300">
-                  🎓 {listing.target_semester}
+
+              {listing.location && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300">
+                  <MapPin size={12} className="text-emerald-400" />
+                  {listing.location}
+                </span>
+              )}
+
+              {listing.target_semester && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300">
+                  <GraduationCap size={12} className="text-zinc-400" />
+                  {listing.target_semester}
+                </span>
+              )}
+
+              {listing.includes_pyq_notes && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-950/60 border border-emerald-800/60 text-xs font-medium text-emerald-400">
+                  <CheckCircle2 size={12} />
+                  Includes PYQs
                 </span>
               )}
             </div>
 
             {/* Title & Price */}
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-2">
+            <div className="space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-50">
                 {listing.title}
               </h1>
-              <div className="flex items-baseline gap-3">
-                <span className="text-3xl font-extrabold text-white">
+
+              <div className="flex items-baseline gap-2.5">
+                <span className="text-2xl sm:text-3xl font-bold text-white font-mono-num">
                   ₹{listing.price}
                 </span>
-                {listing.original_price && Number(listing.original_price) > Number(listing.price) && (
-                  <span className="text-sm text-slate-500 line-through">
-                    ₹{listing.original_price}
-                  </span>
+                {discount && (
+                  <>
+                    <span className="text-sm text-zinc-500 line-through font-mono-num">
+                      ₹{listing.original_price}
+                    </span>
+                    <span className="text-xs font-mono font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-800/50 px-2 py-0.5 rounded">
+                      -{discount}%
+                    </span>
+                  </>
                 )}
               </div>
             </div>
 
             {/* Description */}
-            <div className="space-y-2 border-t border-slate-800/80 pt-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <div className="space-y-2">
+              <h2 className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
                 Description
-              </h3>
-              <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-line bg-slate-900/50 p-4 rounded-xl border border-slate-800">
-                {listing.description || 'No detailed description provided by the seller.'}
-              </p>
+              </h2>
+              <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 text-sm text-zinc-300 leading-relaxed whitespace-pre-line">
+                {listing.description?.trim()
+                  ? listing.description
+                  : 'No detailed description provided by the seller.'}
+              </div>
             </div>
 
-            {/* Bicycle Specs */}
-            {listing.category === 'Bicycles & Mobility' && (
-              <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 space-y-3">
-                <div className="flex items-center gap-2 text-indigo-400 text-xs font-bold uppercase tracking-wider">
-                  <Bike size={16} />
-                  <span>Bicycle Health &amp; Verification</span>
+            {/* Bicycle Health & Verification */}
+            {isBicycle && (
+              <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-3">
+                <div className="flex items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-emerald-400">
+                  <Bike size={14} />
+                  <span>Bicycle Health & Verification</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="bg-slate-950/50 p-2.5 rounded-lg border border-slate-800">
-                    <span className="text-slate-500 block">Tires</span>
-                    <span className="text-slate-200 font-medium">{listing.bike_tires_condition || 'Normal'}</span>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="p-3 rounded-lg bg-zinc-950 border border-zinc-800">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                      Tires
+                    </span>
+                    <span className="text-xs font-medium text-zinc-200 mt-0.5 block">
+                      {listing.bike_tires || 'Good / Inflated'}
+                    </span>
                   </div>
-                  <div className="bg-slate-950/50 p-2.5 rounded-lg border border-slate-800">
-                    <span className="text-slate-500 block">Brakes</span>
-                    <span className="text-slate-200 font-medium">{listing.bike_brakes_condition || 'Functional'}</span>
+
+                  <div className="p-3 rounded-lg bg-zinc-950 border border-zinc-800">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                      Brakes
+                    </span>
+                    <span className="text-xs font-medium text-zinc-200 mt-0.5 block">
+                      {listing.bike_brakes || 'Fully Functional'}
+                    </span>
                   </div>
-                  <div className="bg-slate-950/50 p-2.5 rounded-lg border border-slate-800">
-                    <span className="text-slate-500 block">Gears</span>
-                    <span className="text-slate-200 font-medium">{listing.bike_gears_condition || 'Non-Gear / Standard'}</span>
+
+                  <div className="p-3 rounded-lg bg-zinc-950 border border-zinc-800">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                      Gears
+                    </span>
+                    <span className="text-xs font-medium text-zinc-200 mt-0.5 block">
+                      {listing.bike_gears || 'Smooth Shifting / Non-Gear'}
+                    </span>
                   </div>
-                  <div className="bg-slate-950/50 p-2.5 rounded-lg border border-slate-800">
-                    <span className="text-slate-500 block">Lock / Bill</span>
-                    <span className="text-slate-200 font-medium">{listing.bike_has_lock_or_bill ? 'Included' : 'Not Included'}</span>
+
+                  <div className="p-3 rounded-lg bg-zinc-950 border border-zinc-800">
+                    <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                      Lock / Bill
+                    </span>
+                    <span className="text-xs font-medium text-zinc-200 mt-0.5 block">
+                      {listing.has_bill_or_lock ? 'Included' : 'Not Specified'}
+                    </span>
                   </div>
                 </div>
-                {listing.frame_serial_no && (
-                  <div className="text-[11px] bg-slate-950 p-2 rounded-md border border-slate-800 text-slate-400 font-mono">
-                    Frame Serial: <span className="text-slate-200">{listing.frame_serial_no}</span>
+
+                {listing.frame_serial && (
+                  <div className="pt-1 text-xs text-zinc-400 font-mono">
+                    Frame Serial: <span className="text-zinc-200">{listing.frame_serial}</span>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Extras */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {listing.includes_pyq_notes && (
-                <div className="flex items-center gap-2 text-xs bg-emerald-950/40 border border-emerald-800/40 p-2.5 rounded-xl text-emerald-300">
-                  <BookOpen size={15} />
-                  <span>Includes Solved PYQ Notes</span>
-                </div>
-              )}
-              {listing.offers_hostel_delivery && (
-                <div className="flex items-center gap-2 text-xs bg-amber-950/40 border border-amber-800/40 p-2.5 rounded-xl text-amber-300">
-                  <Truck size={15} />
-                  <span>Hostel Delivery (+₹{listing.delivery_tip_amount || 30})</span>
-                </div>
-              )}
-              {listing.promised_buyback && (
-                <div className="flex items-center gap-2 text-xs bg-cyan-950/40 border border-cyan-800/40 p-2.5 rounded-xl text-cyan-300">
-                  <RotateCcw size={15} />
-                  <span>Promised Buyback (₹{listing.buyback_price || listing.price})</span>
-                </div>
-              )}
-              {listing.clearance_deadline && (
-                <div className="flex items-center gap-2 text-xs bg-rose-950/40 border border-rose-800/40 p-2.5 rounded-xl text-rose-300">
-                  <Calendar size={15} />
-                  <span>Clearance deadline set</span>
-                </div>
-              )}
-            </div>
+            {/* Primary Actions */}
+            <div className="pt-2 space-y-2.5">
+              <button
+                type="button"
+                onClick={handleMessageSeller}
+                className="w-full py-3 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <MessageSquare size={16} />
+                <span>Message Seller</span>
+              </button>
 
-            {/* Seller Card */}
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center font-bold text-indigo-300">
-                  {listing.seller_name ? listing.seller_name.charAt(0).toUpperCase() : 'S'}
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5 font-semibold text-sm text-white">
-                    <span>{listing.seller_name || 'Verified Student'}</span>
-                    <ShieldCheck size={15} className="text-emerald-400" />
-                  </div>
-                  <div className="flex items-center gap-1 text-xs text-slate-400">
-                    <Star size={12} className="text-amber-400 fill-amber-400" />
-                    <span>{listing.seller_rating ? `${listing.seller_rating} Rating` : 'New Seller (0 reviews)'}</span>
-                  </div>
-                </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsSafetyOpen(true)}
+                  className="py-2.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <ShieldCheck size={14} className="text-emerald-400" />
+                  <span>Safe Meetup Spots</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsReviewOpen(true)}
+                  className="py-2.5 px-3 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Star size={14} className="text-zinc-400" />
+                  <span>Rate Seller</span>
+                </button>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setIsReviewOpen(true)}
-                className="text-xs text-indigo-400 hover:text-indigo-300 font-medium underline"
-              >
-                Rate Seller
-              </button>
             </div>
-
-            {/* Actions */}
-            <div className="space-y-3 pt-2">
-              <button
-                onClick={handleStartChat}
-                className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-semibold py-3.5 px-6 rounded-2xl shadow-lg shadow-indigo-600/30 transition text-sm"
-              >
-                <MessageSquare size={17} />
-                <span>Chat with Seller</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setIsSafeMeetupOpen(true)}
-                className="w-full text-center text-xs text-slate-400 hover:text-slate-200 transition py-1"
-              >
-                🛡️ View Recommended Campus Safe Meetup Hubs
-              </button>
-            </div>
-
           </div>
         </div>
-
       </div>
 
-      {isReviewOpen && (
-        <ReviewModal
-          isOpen={isReviewOpen}
-          onClose={() => setIsReviewOpen(false)}
-          sellerId={listing.seller_id}
-          sellerName={listing.seller_name}
-        />
-      )}
-
-      {isSafeMeetupOpen && (
-        <SafeMeetupModal
-          isOpen={isSafeMeetupOpen}
-          onClose={() => setIsSafeMeetupOpen(false)}
-        />
-      )}
-
-      {isPrintModalOpen && (
-        <PrintableNoticeModal
-          isOpen={isPrintModalOpen}
-          onClose={() => setIsPrintModalOpen(false)}
-          listing={listing}
-        />
-      )}
+      {/* Modals */}
+      <PrintableNoticeModal
+        isOpen={isNoticeOpen}
+        onClose={() => setIsNoticeOpen(false)}
+        listing={listing}
+      />
+      <SafeMeetupModal
+        isOpen={isSafetyOpen}
+        onClose={() => setIsSafetyOpen(false)}
+      />
+      <ReviewModal
+        isOpen={isReviewOpen}
+        onClose={() => setIsReviewOpen(false)}
+        sellerId={listing.user_id || listing.seller_id}
+        listingId={listing.id}
+        sellerName={listing.seller_name || 'this seller'}
+      />
     </div>
   );
 }

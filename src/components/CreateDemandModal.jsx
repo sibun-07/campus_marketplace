@@ -1,34 +1,31 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { X, Loader2, MapPin, AlertCircle } from 'lucide-react';
+import { X, AlertCircle, Loader2, Send } from 'lucide-react';
 import { toast } from 'sonner';
 
-const CAMPUS_HOTSPOTS = [
-  'Central Library',
-  'Student Union / Canteen',
-  'Hostel Block A',
-  'Hostel Block B',
-  'Sports Complex',
-  'Main Gate',
-];
-
 const CATEGORIES = [
-  'Textbooks & Notes',
-  'Electronics & Gadgets',
-  'Hostel & Room Essentials',
   'Bicycles & Mobility',
-  'Fashion & Lab Coats',
-  'Other',
+  'Textbooks & Notes',
+  'Electronics & Calculators',
+  'Lab Coats, Drafters & Kits',
+  'Hostel & Room Essentials'
 ];
 
-export default function CreateDemandModal({ isOpen, onClose, onDemandCreated }) {
+const SPOTS = [
+  'Campus 3 (Library & KSOM)',
+  'KP Boys Hostels (KP-6 / 7 / 9)',
+  'QC Girls Hostels (QC-2 / 4 / 8)',
+  'Campus 6 (Sports Complex & Gym)',
+  'Campus 12 (Food Court & Central)'
+];
+
+export default function CreateDemandModal({ isOpen = true, onClose, onCreated }) {
   const { user } = useAuth();
   const [title, setTitle] = useState('');
-  const [budget, setBudget] = useState('');
   const [category, setCategory] = useState(CATEGORIES[0]);
-  const [campusZone, setCampusZone] = useState(CAMPUS_HOTSPOTS[0]);
-  const [description, setDescription] = useState('');
+  const [budget, setBudget] = useState('');
+  const [location, setLocation] = useState(SPOTS[0]);
   const [isUrgent, setIsUrgent] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -37,146 +34,164 @@ export default function CreateDemandModal({ isOpen, onClose, onDemandCreated }) 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!user) {
-      toast.error('Please sign in to post a request');
+      toast.error('Please sign in to post a gear request');
       return;
     }
 
-    setLoading(true);
     try {
-      const { data, error } = await supabase.from('demands').insert([
+      setLoading(true);
+      const { error } = await supabase.from('demands').insert([
         {
-          user_id: user.id,
           title: title.trim(),
-          description: description.trim(),
-          target_budget: budget ? parseFloat(budget) : null,
           category,
-          campus_zone: campusZone,
-          urgency: isUrgent ? 'urgent' : 'normal',
-          status: 'open',
-        },
-      ]).select();
+          target_budget: Number(budget) || 0,
+          location,
+          is_urgent: isUrgent,
+          user_id: user.id
+        }
+      ]);
 
       if (error) throw error;
 
-      toast.success('Request posted to Campus Hotspot!');
-      onDemandCreated?.(data[0]);
-      onClose();
+      toast.success('Gear request posted to campus feed');
+      onCreated?.();
+      onClose?.();
     } catch (err) {
-      console.error(err);
-      toast.error(err.message || 'Failed to post request');
+      console.error('Error posting demand:', err);
+      toast.error(err.message || 'Could not post gear request');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-md rounded-2xl p-6 shadow-2xl relative">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-xl p-6 text-zinc-100"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <h2 className="text-base font-bold text-white">Post an Item Request</h2>
-            <p className="text-xs text-slate-400">Ask peers in your campus zone if they have this</p>
+            <h2 className="text-lg font-bold text-zinc-50 tracking-tight">
+              Request Campus Gear
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Let seniors and hostel peers know what you need.
+            </p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded-lg">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Looking For *</label>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+              Item Needed *
+            </label>
             <input
               type="text"
               required
-              placeholder="e.g. Casio fx-991EX Scientific Calc"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+              placeholder="e.g., Casio fx-991EX or Engineering Drafter"
+              className="w-full px-3.5 py-2 text-sm bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-emerald-600"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Max Budget (₹)</label>
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                Target Budget (₹) *
+              </label>
               <input
                 type="number"
+                required
                 min="0"
-                placeholder="500"
                 value={budget}
                 onChange={(e) => setBudget(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+                placeholder="500"
+                className="w-full px-3.5 py-2 text-sm font-mono-num bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-emerald-600"
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Category</label>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+                Category
+              </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 focus:outline-none focus:border-emerald-600"
               >
                 {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>{cat}</option>
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase mb-1 flex items-center space-x-1">
-              <MapPin size={13} className="text-emerald-400" />
-              <span>Preferred Meetup Hotspot</span>
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+              Preferred Meetup Spot
             </label>
             <select
-              value={campusZone}
-              onChange={(e) => setCampusZone(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              className="w-full px-3 py-2 text-sm bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 focus:outline-none focus:border-emerald-600"
             >
-              {CAMPUS_HOTSPOTS.map((zone) => (
-                <option key={zone} value={zone}>📍 {zone}</option>
+              {SPOTS.map((spot) => (
+                <option key={spot} value={spot}>
+                  {spot}
+                </option>
               ))}
             </select>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase mb-1">Note / Requirement</label>
-            <textarea
-              rows={2}
-              placeholder="e.g. Needed urgently before midterms on Friday..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-indigo-500 resize-none"
-            />
-          </div>
-
-          <label className="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer pt-1">
+          <label className="flex items-center justify-between p-3 rounded-lg bg-zinc-950 border border-zinc-800 cursor-pointer">
+            <div className="flex items-center gap-2.5">
+              <AlertCircle size={16} className="text-amber-400 shrink-0" />
+              <div>
+                <span className="block text-xs font-semibold text-zinc-100">
+                  Mark as Urgent
+                </span>
+                <span className="block text-[11px] text-zinc-500">
+                  Highlight for exams or immediate lab needs
+                </span>
+              </div>
+            </div>
             <input
               type="checkbox"
               checked={isUrgent}
               onChange={(e) => setIsUrgent(e.target.checked)}
-              className="rounded bg-slate-950 border-slate-800 text-indigo-600 focus:ring-0"
+              className="w-4 h-4 accent-emerald-600 rounded"
             />
-            <span className="flex items-center gap-1 font-medium text-amber-400">
-              <AlertCircle size={14} /> Mark as Urgent Request
-            </span>
           </label>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-800">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 text-xs text-slate-400 hover:text-white"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition"
-            >
-              {loading && <Loader2 size={13} className="animate-spin" />}
-              <span>{loading ? 'Posting...' : 'Post Request'}</span>
-            </button>
-          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            {loading ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <>
+                <Send size={15} />
+                <span>Post Gear Request</span>
+              </>
+            )}
+          </button>
         </form>
       </div>
     </div>

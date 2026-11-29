@@ -1,82 +1,116 @@
-import { useRef } from 'react';
-import { QRCodeSVG } from 'qrcode.react';
-import { Printer, X, Sparkles } from 'lucide-react';
+import { X, Printer, MapPin, Copy } from 'lucide-react';
+import { toast } from 'sonner';
 
-export default function PrintableNoticeModal({ isOpen, onClose, userListings, user }) {
-  const printRef = useRef(null);
+export default function PrintableNoticeModal({
+  isOpen = true,
+  onClose,
+  listing
+}) {
+  if (!isOpen || !listing) return null;
 
-  if (!isOpen) return null;
+  const listingUrl = `${window.location.origin}/listing/${listing.id}`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(
+    listingUrl
+  )}`;
 
-  const catalogUrl = `${window.location.origin}/?seller=${user?.id || ''}`;
-
-  const handlePrint = () => {
-    window.print();
+  const handleCopy = () => {
+    navigator.clipboard.writeText(listingUrl);
+    toast.success('Listing link copied');
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="bg-slate-900 border border-slate-800 w-full max-w-2xl rounded-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto text-slate-100">
-        
-        {/* Modal Controls (Hidden in Print) */}
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800 print:hidden">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-xl p-6 text-zinc-100"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-4 mb-5 print:hidden">
           <div>
-            <h2 className="text-base font-bold text-white flex items-center gap-1.5">
-              <Sparkles size={16} className="text-amber-400" />
-              <span>Hostel Notice & Door Poster Generator</span>
+            <h2 className="text-lg font-bold text-zinc-50 tracking-tight">
+              Hostel Noticeboard Flyer
             </h2>
-            <p className="text-xs text-slate-400">Print and paste on your hostel lift or floor bulletin board</p>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Print and pin at KP/QC hostel noticeboards.
+            </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow transition"
-            >
-              <Printer size={14} />
-              <span>Print Poster</span>
-            </button>
-            <button onClick={onClose} className="text-slate-400 hover:text-white p-1 rounded-lg">
-              <X size={18} />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            <X size={18} />
+          </button>
         </div>
 
-        {/* Printable Canvas */}
-        <div
-          ref={printRef}
-          className="mt-4 bg-white text-black p-8 rounded-xl border border-slate-300 print:m-0 print:border-none print:p-4 print:w-full"
-        >
-          <div className="text-center pb-4 border-b-2 border-black">
-            <h1 className="text-2xl font-black uppercase tracking-tight">ROOM CLEARANCE SALE</h1>
-            <p className="text-sm font-semibold text-gray-700">CampusMarket KIIT • Peer-to-Peer Student Deals</p>
+        {/* Printable Sheet Preview (Always White for Clean Printing) */}
+        <div className="bg-white text-zinc-950 rounded-lg p-6 border border-zinc-200 space-y-4">
+          <div className="flex items-center justify-between border-b border-zinc-200 pb-3">
+            <span className="text-xs font-mono font-bold uppercase tracking-wider text-emerald-700">
+              CampusMarket · KIIT
+            </span>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500">
+              For Sale
+            </span>
           </div>
 
-          <div className="py-4 grid grid-cols-3 gap-4 items-center">
-            <div className="col-span-2 space-y-2">
-              <p className="text-xs font-bold text-gray-600 uppercase">Available Items for Pickup:</p>
-              <div className="space-y-1.5">
-                {userListings.slice(0, 6).map((item, idx) => (
-                  <div key={item.id} className="flex items-center justify-between text-xs border-b border-dashed border-gray-300 pb-1">
-                    <span className="font-bold truncate max-w-[200px]">
-                      {idx + 1}. {item.title}
-                    </span>
-                    <span className="font-black text-sm">₹{item.price}</span>
-                  </div>
-                ))}
+          <div>
+            <h3 className="text-xl font-bold leading-snug text-zinc-950">
+              {listing.title}
+            </h3>
+            <p className="text-xs text-zinc-500 mt-1">
+              {listing.category || 'Campus Essential'}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 pt-2">
+            <div className="space-y-1.5">
+              <div className="text-2xl font-bold font-mono-num text-zinc-950">
+                ₹{listing.price}
               </div>
+              {listing.location && (
+                <div className="inline-flex items-center gap-1 text-xs text-zinc-600">
+                  <MapPin size={12} />
+                  <span>{listing.location}</span>
+                </div>
+              )}
+              <p className="text-[11px] text-zinc-500 pt-1">
+                Scan QR to view photos &amp; chat securely in-app.
+              </p>
             </div>
 
-            {/* QR Code Container */}
-            <div className="flex flex-col items-center justify-center p-2 border-2 border-black rounded-lg text-center">
-              <QRCodeSVG value={catalogUrl} size={110} />
-              <span className="text-[10px] font-black uppercase mt-1">Scan to View & Buy</span>
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-gray-300 text-center text-[11px] text-gray-600 font-medium">
-            📍 Fast pickup available at your hostel gate • Verified KIIT student listing
+            <img
+              src={qrUrl}
+              alt="Listing QR Code"
+              className="w-24 h-24 rounded border border-zinc-200 shrink-0"
+            />
           </div>
         </div>
 
+        {/* Actions */}
+        <div className="mt-5 flex items-center gap-2.5 print:hidden">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="flex-1 py-2.5 px-3 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-200 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Copy size={14} />
+            <span>Copy Link</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="flex-1 py-2.5 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Printer size={14} />
+            <span>Print Notice</span>
+          </button>
+        </div>
       </div>
     </div>
   );

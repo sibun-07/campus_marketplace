@@ -1,99 +1,140 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { Star, X } from 'lucide-react';
+import { X, Star, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 
-export default function ReviewModal({ isOpen, onClose, listingId, sellerId, onReviewSubmitted }) {
+export default function ReviewModal({
+  isOpen = true,
+  onClose,
+  sellerId,
+  listingId,
+  sellerName = 'this student',
+  onReviewSubmitted
+}) {
   const { user } = useAuth();
   const [rating, setRating] = useState(5);
-  const [hoverRating, setHoverRating] = useState(0);
+  const [hovered, setHovered] = useState(0);
   const [comment, setComment] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
 
   if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!user) return;
-    setLoading(true);
-    setError('');
+    if (!user) {
+      toast.error('Sign in to leave a review');
+      return;
+    }
 
-    const { error: insertError } = await supabase.from('reviews').insert([
-      {
-        listing_id: listingId,
-        seller_id: sellerId,
-        reviewer_id: user.id,
-        rating,
-        comment,
-      },
-    ]);
+    try {
+      setLoading(true);
+      const { error } = await supabase.from('reviews').insert([
+        {
+          reviewer_id: user.id,
+          seller_id: sellerId,
+          listing_id: listingId,
+          rating,
+          comment: comment.trim()
+        }
+      ]);
 
-    setLoading(false);
-    if (insertError) {
-      setError(insertError.message.includes('unique') ? 'You already reviewed this seller for this item.' : insertError.message);
-    } else {
-      if (onReviewSubmitted) onReviewSubmitted();
-      onClose();
+      if (error) throw error;
+
+      toast.success('Review submitted');
+      onReviewSubmitted?.();
+      onClose?.();
+    } catch (err) {
+      console.error('Review error:', err);
+      toast.error(err.message || 'Could not submit review');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-6 relative shadow-2xl">
-        <button onClick={onClose} className="absolute top-4 right-4 text-slate-400 hover:text-white">
-          <X size={18} />
-        </button>
-
-        <h3 className="text-lg font-bold text-white mb-1">Rate the Seller</h3>
-        <p className="text-xs text-slate-400 mb-4">Help the campus community by rating your transaction.</p>
-
-        {error && (
-          <div className="p-2.5 mb-3 text-xs text-red-400 bg-red-950/40 border border-red-800 rounded-lg">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="flex justify-center space-x-2 py-2">
-            {[1, 2, 3, 4, 5].map((star) => (
-              <button
-                type="button"
-                key={star}
-                onMouseEnter={() => setHoverRating(star)}
-                onMouseLeave={() => setHoverRating(0)}
-                onClick={() => setRating(star)}
-                className="text-2xl focus:outline-none transition-transform hover:scale-110"
-              >
-                <Star
-                  size={28}
-                  className={`${
-                    (hoverRating || rating) >= star
-                      ? 'text-amber-400 fill-amber-400'
-                      : 'text-slate-600'
-                  }`}
-                />
-              </button>
-            ))}
-          </div>
-
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="relative w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-xl p-6 text-zinc-100"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4 mb-5">
           <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1">Comment (Optional)</label>
+            <h2 className="text-lg font-bold text-zinc-50 tracking-tight">
+              Rate Your Exchange
+            </h2>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Share your meetup experience with {sellerName}.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Star Selector */}
+          <div className="flex flex-col items-center py-3 rounded-lg bg-zinc-950 border border-zinc-800">
+            <div className="flex items-center gap-1.5">
+              {[1, 2, 3, 4, 5].map((star) => {
+                const active = star <= (hovered || rating);
+                return (
+                  <button
+                    key={star}
+                    type="button"
+                    onClick={() => setRating(star)}
+                    onMouseEnter={() => setHovered(star)}
+                    onMouseLeave={() => setHovered(0)}
+                    className="p-1 cursor-pointer transition-transform hover:scale-110"
+                  >
+                    <Star
+                      size={26}
+                      className={
+                        active
+                          ? 'fill-emerald-500 text-emerald-500'
+                          : 'text-zinc-700'
+                      }
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            <span className="mt-2 text-xs font-mono text-zinc-400">
+              {rating} / 5 Stars
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-mono uppercase tracking-wider text-zinc-400">
+              Feedback (Optional)
+            </label>
             <textarea
-              rows="3"
+              rows={3}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Fast response, cycle was in great shape..."
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-xs focus:outline-none focus:border-indigo-500 resize-none"
+              placeholder="Was the item as described? Punctual meetup?"
+              className="w-full px-3.5 py-2 text-sm bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-emerald-600 resize-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
           >
-            {loading ? 'Submitting...' : 'Submit Review'}
+            {loading ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : (
+              <span>Submit Review</span>
+            )}
           </button>
         </form>
       </div>

@@ -1,119 +1,105 @@
-import { MapPin, Share2, FileText, Truck, RotateCcw } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MapPin, Share2, Package, CheckCircle2 } from 'lucide-react';
 import { toast } from 'sonner';
 
-export default function ListingCard({ listing, onSelect }) {
-  const hotspot = listing.campus_zone || 'Campus 3 (Library & KSOM)';
-
-  const handleShareToWhatsApp = (e) => {
+export default function ListingCard({ listing }) {
+  const handleShare = (e) => {
+    e.preventDefault();
     e.stopPropagation();
-
-    const shareUrl = `${window.location.origin}/listing/${listing.id}`;
-    const savingsText =
-      listing.original_price && Number(listing.original_price) > Number(listing.price)
-        ? ` (Orig: ₹${listing.original_price} - Save ${Math.round(
-            ((listing.original_price - listing.price) / listing.original_price) * 100
-          )}%)`
-        : '';
-
-    const message = `Hey! Found this on CampusMarket KIIT:\n📦 *${listing.title}*\n💰 *Price:* ₹${listing.price}${savingsText}\n📍 *Pickup:* ${hotspot}\n\nCheck details: ${shareUrl}`;
-
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
-    toast.success('Opening WhatsApp to share with batchmates!');
+    const url = `${window.location.origin}/listing/${listing.id}`;
+    navigator.clipboard.writeText(url);
+    toast.success('Listing link copied');
   };
 
+  const discount =
+    listing.original_price && Number(listing.original_price) > Number(listing.price)
+      ? Math.round(((listing.original_price - listing.price) / listing.original_price) * 100)
+      : null;
+
   return (
-    <div
-      onClick={() => onSelect?.(listing)}
-      className="group relative bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden hover:border-slate-700 transition flex flex-col justify-between cursor-pointer"
+    <Link
+      to={`/listing/${listing.id}`}
+      className="group flex flex-col bg-zinc-900 border border-zinc-800 rounded-xl overflow-hidden hover:border-zinc-600 transition-colors duration-150"
     >
-      <div className="relative aspect-video w-full bg-slate-950 overflow-hidden">
+      {/* Image Container */}
+      <div className="relative aspect-[4/3] w-full bg-zinc-950 border-b border-zinc-800 overflow-hidden">
         {listing.image_url ? (
           <img
             src={listing.image_url}
             alt={listing.title}
-            className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
+            loading="lazy"
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-slate-600 text-xs font-semibold">
-            No Photo Attached
+          <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600 gap-1.5">
+            <Package size={24} strokeWidth={1.5} />
+            <span className="text-[11px] font-mono uppercase tracking-wider">No Image</span>
           </div>
         )}
 
-        {/* Dynamic Badges Overlay */}
-        <div className="absolute top-2 left-2 flex flex-col gap-1 max-w-[80%]">
-          {listing.promised_buyback && (
-            <span className="flex items-center gap-1 bg-indigo-900/90 text-indigo-200 text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-md border border-indigo-700/60 shadow">
-              <RotateCcw size={10} /> Buy-Back Guaranteed {listing.buyback_price ? `(₹${listing.buyback_price})` : ''}
-            </span>
-          )}
-
-          {listing.offers_hostel_delivery && (
-            <span className="flex items-center gap-1 bg-emerald-950/90 text-emerald-300 text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-md border border-emerald-700/60 shadow">
-              <Truck size={10} /> Hostel Gate Drop (+₹{listing.delivery_tip_amount || 30})
-            </span>
-          )}
-
-          {listing.includes_pyq_notes && (
-            <span className="flex items-center gap-1 bg-amber-950/90 text-amber-300 text-[10px] font-bold px-2 py-0.5 rounded-md backdrop-blur-md border border-amber-700/60 shadow">
-              <FileText size={10} /> Includes Solved PYQs
-            </span>
-          )}
-        </div>
+        {listing.is_clearance && (
+          <span className="absolute top-2.5 left-2.5 px-2 py-0.5 text-[10px] font-mono font-semibold uppercase tracking-wider bg-zinc-950/90 border border-zinc-700 text-zinc-100 rounded">
+            Clearance
+          </span>
+        )}
 
         <button
           type="button"
-          onClick={handleShareToWhatsApp}
-          title="Share to WhatsApp"
-          className="absolute top-2 right-2 p-1.5 rounded-lg bg-slate-900/80 hover:bg-emerald-600 text-slate-300 hover:text-white border border-slate-700/60 transition shadow-lg backdrop-blur-md active:scale-90"
+          onClick={handleShare}
+          aria-label="Share listing"
+          className="absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-zinc-950/80 backdrop-blur-sm border border-zinc-700 text-zinc-300 hover:text-white hover:bg-zinc-900 transition opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
         >
-          <Share2 size={13} />
+          <Share2 size={14} />
         </button>
       </div>
 
-      <div className="p-3.5 flex flex-col flex-1 justify-between space-y-2">
+      {/* Card Body */}
+      <div className="p-3.5 flex flex-col flex-1 justify-between gap-3">
         <div>
-          <h3 className="text-white font-semibold text-sm line-clamp-1 group-hover:text-indigo-400 transition">
-            {listing.title}
-          </h3>
-
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <div className="inline-flex items-center space-x-1 text-[10px] font-medium text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 rounded-md px-2 py-0.5">
-              <MapPin size={10} className="shrink-0" />
-              <span className="truncate max-w-[140px]">{hotspot}</span>
-            </div>
-
-            {listing.bike_tires_condition && (
-              <span className="text-[10px] text-slate-300 bg-slate-800 border border-slate-700 rounded-md px-2 py-0.5">
-                🚲 Tires: {listing.bike_tires_condition}
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-medium text-zinc-400 truncate">
+              {listing.category || 'General'}
+            </span>
+            {listing.includes_pyq_notes && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-400 bg-emerald-950/60 border border-emerald-800/50 px-1.5 py-0.5 rounded">
+                <CheckCircle2 size={10} /> PYQs
               </span>
             )}
           </div>
+
+          <h3 className="text-sm font-semibold text-zinc-100 line-clamp-1 group-hover:text-emerald-400 transition-colors">
+            {listing.title}
+          </h3>
         </div>
 
-        <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+        {/* Footer: Price & Hotspot */}
+        <div className="pt-2.5 border-t border-zinc-800/80 flex items-end justify-between gap-2">
           <div>
-            <div className="flex items-baseline space-x-1.5">
-              <span className="text-base font-extrabold text-white">₹{listing.price}</span>
-              {listing.original_price && Number(listing.original_price) > Number(listing.price) && (
-                <span className="text-xs text-slate-500 line-through">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-base font-bold text-white font-mono-num">
+                ₹{listing.price}
+              </span>
+              {discount && (
+                <span className="text-xs text-zinc-500 line-through font-mono-num">
                   ₹{listing.original_price}
                 </span>
               )}
             </div>
-            {listing.original_price && Number(listing.original_price) > Number(listing.price) && (
-              <span className="text-[9px] font-bold text-emerald-400 bg-emerald-950/50 border border-emerald-800/30 px-1 rounded">
-                Save {Math.round(((listing.original_price - listing.price) / listing.original_price) * 100)}%
-              </span>
+            {listing.location && (
+              <div className="flex items-center gap-1 text-[11px] text-zinc-400 mt-0.5">
+                <MapPin size={11} className="shrink-0 text-zinc-500" />
+                <span className="truncate max-w-[140px]">{listing.location}</span>
+              </div>
             )}
           </div>
 
-          <span className="text-[10px] text-slate-500 font-medium">
-            {listing.created_at
-              ? new Date(listing.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
-              : 'Today'}
-          </span>
+          {discount && (
+            <span className="text-[10px] font-mono font-semibold text-emerald-400 bg-emerald-950/60 border border-emerald-800/50 px-1.5 py-0.5 rounded">
+              -{discount}%
+            </span>
+          )}
         </div>
       </div>
-    </div>
+    </Link>
   );
 }

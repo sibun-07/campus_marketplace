@@ -1,526 +1,429 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { useEffect, useMemo, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
 import HeroBanner from '../components/HeroBanner';
-import CampusLeaderboard from '../components/CampusLeaderboard';
 import ListingCard from '../components/ListingCard';
 import DemandCard from '../components/DemandCard';
-import CreateListingModal from '../components/CreateListingModal';
-import CreateDemandModal from '../components/CreateDemandModal';
-import SafeMeetupModal from '../components/SafeMeetupModal';
-import PrintableNoticeModal from '../components/PrintableNoticeModal';
 import FooterAbout from '../components/FooterAbout';
-import { 
-  Search, 
-  PackageOpen, 
-  Sparkles, 
-  Megaphone, 
-  Plus, 
-  Shield, 
-  Copy, 
-  Printer,
-  Flame
+import {
+  Search,
+  SlidersHorizontal,
+  X,
+  Loader2,
+  PackageOpen,
+  Sparkles,
+  MapPin
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { 
-  KIIT_HOTSPOTS, 
-  CATEGORIES, 
-  SEMESTER_BUNDLES 
-} from '../constants/campus';
 
-export default function Home() {
-  const navigate = useNavigate();
+const CATEGORIES = [
+  'All',
+  'Bicycles & Mobility',
+  'Textbooks & Notes',
+  'Electronics & Calculators',
+  'Lab Coats, Drafters & Kits',
+  'Hostel & Room Essentials',
+  'Clearance'
+];
 
-  // =========================
-  // STATE
-  // =========================
-  const [activeTab, setActiveTab] = useState('marketplace'); // 'marketplace' | 'requests'
+const CAMPUS_SPOTS = [
+  'All KIIT Spots',
+  'Campus 3 (Library & KSOM)',
+  'KP Boys Hostels (KP-6 / 7 / 9)',
+  'QC Girls Hostels (QC-2 / 4 / 8)',
+  'Campus 6 (Sports Complex & Gym)',
+  'Campus 12 (Food Court & Central)'
+];
+
+const SEMESTER_KITS = [
+  { label: 'All Kits', value: 'All' },
+  { label: '1st Year Core', value: '1st Year' },
+  { label: 'CSE / IT Bundle', value: 'CSE / IT' },
+  { label: 'ECE / EE Lab Kit', value: 'ECE / EE' },
+  { label: 'Mech / Civil Drafter', value: 'Mechanical / Civil' },
+  { label: 'Final Year / Placements', value: 'Final Year' }
+];
+
+export default function Home({ onOpenSell, onOpenDemand, onOpenAuth }) {
+  const { user } = useAuth();
+
   const [listings, setListings] = useState([]);
   const [demands, setDemands] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('listings');
 
-  const [search, setSearch] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [selectedZone, setSelectedZone] = useState('All Spots');
-  const [selectedBundle, setSelectedBundle] = useState('All Kits');
-  const [onlyClearance, setOnlyClearance] = useState(false);
+  const [selectedSpot, setSelectedSpot] = useState('All KIIT Spots');
+  const [selectedKit, setSelectedKit] = useState('All');
+  const [onlyFresh, setOnlyFresh] = useState(false);
+  const [fourteenDaysAgo] = useState(
+    () => Date.now() - 14 * 24 * 60 * 60 * 1000
+  );
 
-  // Modals
-  const [isListingModalOpen, setIsListingModalOpen] = useState(false);
-  const [isDemandModalOpen, setIsDemandModalOpen] = useState(false);
-  const [isSafeModalOpen, setIsSafeModalOpen] = useState(false);
-  const [isPosterModalOpen, setIsPosterModalOpen] = useState(false);
-
-  // =========================
-  // FETCH DATA
-  // =========================
   useEffect(() => {
-    let isActive = true;
+    const fetchMarketplaceData = async () => {
+      try {
+        setLoading(true);
 
-    const loadData = async () => {
-      setLoading(true);
-
-      if (!isSupabaseConfigured) {
-        setListings([]);
-        setDemands([]);
-        setLoading(false);
-        return;
-      }
-
-      if (activeTab === 'marketplace') {
-        // 14-Day Stale Filter Guard
-        const twoWeeksAgo = new Date();
-        twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-
-        let query = supabase
+        const { data: listingsData, error: listingsError } = await supabase
           .from('listings')
           .select('*')
-          .neq('status', 'sold')
-          .gte('created_at', twoWeeksAgo.toISOString())
           .order('created_at', { ascending: false });
 
-        if (selectedCategory !== 'All') {
-          query = query.eq('category', selectedCategory);
-        }
+        if (listingsError) throw listingsError;
+        setListings(listingsData || []);
 
-        const { data, error } = await query;
-
-        if (!isActive) return;
-
-        if (error) {
-          console.error('Error fetching listings:', error);
-          setListings([]);
-        } else {
-          setListings(data || []);
-        }
-      } else {
-        // Fetch open campus requests
-        let query = supabase
+        const { data: demandsData, error: demandsError } = await supabase
           .from('demands')
           .select('*')
-          .eq('status', 'open')
           .order('created_at', { ascending: false });
 
-        const { data, error } = await query;
+        if (!demandsError && demandsData) {
+          setDemands(demandsData);
+        }
+      } catch (err) {
+        console.error('Error fetching marketplace data:', err);
+        toast.error('Could not load campus listings');
+      } finally {
+        setLoading(false);
+      }
+    };
 
-        if (!isActive) return;
+    fetchMarketplaceData();
+  }, []);
 
-        if (error) {
-          console.error('Error fetching demands:', error);
-          setDemands([]);
-        } else {
-          setDemands(data || []);
+  const handleSellClick = () => {
+    if (!user && onOpenAuth) {
+      toast.info('Sign in to list an item on CampusMarket');
+      onOpenAuth();
+      return;
+    }
+    onOpenSell?.();
+  };
+
+  const handleDemandClick = () => {
+    if (!user && onOpenAuth) {
+      toast.info('Sign in to post a gear request');
+      onOpenAuth();
+      return;
+    }
+    onOpenDemand?.();
+  };
+
+  const filteredListings = useMemo(() => {
+    return listings.filter((item) => {
+      if (onlyFresh && item.created_at) {
+        const createdTime = new Date(item.created_at).getTime();
+        if (!Number.isNaN(createdTime) && createdTime < fourteenDaysAgo) {
+          return false;
         }
       }
 
-      setLoading(false);
-    };
+      if (selectedCategory !== 'All') {
+        if (selectedCategory === 'Clearance') {
+          if (!item.is_clearance && item.category !== 'Clearance') return false;
+        } else if (item.category !== selectedCategory) {
+          return false;
+        }
+      }
 
-    loadData().catch((err) => {
-      console.error('Data fetch error:', err);
-      if (isActive) setLoading(false);
+      if (selectedSpot !== 'All KIIT Spots') {
+        const spotPrefix = selectedSpot.split(' (')[0].toLowerCase();
+        const itemLoc = (item.location || '').toLowerCase();
+        if (!itemLoc.includes(spotPrefix)) return false;
+      }
+
+      if (selectedKit !== 'All') {
+        const sem = (item.target_semester || '').toLowerCase();
+        const cat = (item.category || '').toLowerCase();
+        const title = (item.title || '').toLowerCase();
+        const kitKey = selectedKit.toLowerCase();
+        if (
+          !sem.includes(kitKey) &&
+          !cat.includes(kitKey) &&
+          !title.includes(kitKey)
+        ) {
+          return false;
+        }
+      }
+
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const haystack = [
+          item.title,
+          item.description,
+          item.category,
+          item.location,
+          item.seller_name
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+
+        if (!haystack.includes(q)) return false;
+      }
+
+      return true;
     });
+  }, [
+    listings,
+    onlyFresh,
+    fourteenDaysAgo,
+    selectedCategory,
+    selectedSpot,
+    selectedKit,
+    searchQuery
+  ]);
 
-    return () => {
-      isActive = false;
-    };
-  }, [activeTab, selectedCategory]);
+  const hasActiveFilters =
+    searchQuery.trim() !== '' ||
+    selectedCategory !== 'All' ||
+    selectedSpot !== 'All KIIT Spots' ||
+    selectedKit !== 'All';
 
-  // =========================
-  // FILTERING LOGIC
-  // =========================
-  const searchText = search.toLowerCase().trim();
-
-  const filteredListings = listings.filter((item) => {
-    const title = item.title?.toLowerCase() || '';
-    const description = item.description?.toLowerCase() || '';
-
-    const matchesSearch =
-      searchText === '' ||
-      title.includes(searchText) ||
-      description.includes(searchText);
-
-    const matchesZone =
-      selectedZone === 'All Spots' ||
-      item.campus_zone === selectedZone;
-
-    const matchesBundle =
-      selectedBundle === 'All Kits' ||
-      item.target_semester === selectedBundle;
-
-    const matchesClearance = !onlyClearance || item.is_clearance === true;
-
-    return matchesSearch && matchesZone && matchesBundle && matchesClearance;
-  });
-
-  const filteredDemands = demands.filter((demand) => {
-    const title = demand.title?.toLowerCase() || '';
-    const description = demand.description?.toLowerCase() || '';
-
-    const matchesSearch =
-      searchText === '' ||
-      title.includes(searchText) ||
-      description.includes(searchText);
-
-    const matchesZone =
-      selectedZone === 'All Spots' ||
-      demand.campus_zone === selectedZone;
-
-    return matchesSearch && matchesZone;
-  });
-
-  // =========================
-  // HANDLERS
-  // =========================
-  const resetFilters = () => {
-    setSearch('');
+  const clearFilters = () => {
+    setSearchQuery('');
     setSelectedCategory('All');
-    setSelectedZone('All Spots');
-    setSelectedBundle('All Kits');
-    setOnlyClearance(false);
-  };
-
-  const handleExploreCategory = (cat, isClearance = false) => {
-    setActiveTab('marketplace');
-    setSelectedCategory(cat);
-    setOnlyClearance(Boolean(isClearance));
-  };
-
-  const handleCopyBroadcast = () => {
-    if (!listings.length) {
-      toast.error('No listings available to broadcast');
-      return;
-    }
-
-    const sampleItems = listings.slice(0, 5);
-    let broadcastText = `🔥 *KIIT Hostel Clearance Broadcast:*\nCheck out these fresh student deals on CampusMarket:\n\n`;
-
-    sampleItems.forEach((item, idx) => {
-      broadcastText += `${idx + 1}. *${item.title}* — ₹${item.price} (${item.campus_zone || 'Campus 3'})\n`;
-    });
-
-    broadcastText += `\nClaim items directly before they're gone: ${window.location.origin}`;
-
-    navigator.clipboard.writeText(broadcastText);
-    toast.success('Clearance summary copied! Paste directly into your hostel WhatsApp groups.');
-  };
-
-  const handleFulfillDemand = async (demandId) => {
-    try {
-      const { error } = await supabase
-        .from('demands')
-        .update({ status: 'fulfilled' })
-        .eq('id', demandId);
-
-      if (error) throw error;
-
-      setDemands((prev) => prev.filter((d) => d.id !== demandId));
-      toast.success('Request marked as resolved!');
-    } catch (err) {
-      console.error(err);
-      toast.error('Failed to update request');
-    }
-  };
-
-  const handleDemandCreated = (newDemand) => {
-    setDemands((prev) => [newDemand, ...prev]);
+    setSelectedSpot('All KIIT Spots');
+    setSelectedKit('All');
   };
 
   return (
-    <div className="space-y-6 pb-4">
-      {/* HERO BANNER */}
+    <div className="min-h-screen bg-[#09090B] text-zinc-100 flex flex-col">
+      {/* Hero Section */}
       <HeroBanner
-        onExploreCategory={handleExploreCategory}
-        onPostItem={() => setIsListingModalOpen(true)}
-        onAskCampus={() => {
-          setActiveTab('requests');
-          setIsDemandModalOpen(true);
+        onOpenSell={handleSellClick}
+        onOpenDemand={handleDemandClick}
+        onSelectCategory={(cat) => {
+          setSelectedCategory(cat);
+          setActiveTab('listings');
         }}
       />
 
-      {/* CAMPUS LEADERBOARD & STATS */}
-      <CampusLeaderboard />
+      {/* Main Marketplace Feed */}
+      <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6 flex-1">
+        {/* Search, Mode Switch & Filter Bar */}
+        <div className="bg-zinc-900/60 border border-zinc-800 rounded-xl p-4 space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Search Input */}
+            <div className="relative flex-1">
+              <Search
+                size={16}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
+              />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search cycles, calculators, drafters, PYQ notes..."
+                className="w-full pl-10 pr-9 py-2 text-sm bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-emerald-600 transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
 
-      {/* FEED CONTROLS & UTILITY TOOLBAR */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-        <div className="flex space-x-2 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
-          <button
-            type="button"
-            onClick={() => setActiveTab('marketplace')}
-            className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition ${
-              activeTab === 'marketplace'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Marketplace Feed
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('requests')}
-            className={`px-4 py-1.5 text-xs font-semibold rounded-lg transition flex items-center space-x-1.5 ${
-              activeTab === 'requests'
-                ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Megaphone size={13} />
-            <span>Campus Requests</span>
-          </button>
-        </div>
+            {/* Feed Switcher & Freshness Toggle */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-lg bg-zinc-950 p-1 border border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('listings')}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                    activeTab === 'listings'
+                      ? 'bg-zinc-800 text-white'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  Listings ({filteredListings.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('demands')}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                    activeTab === 'demands'
+                      ? 'bg-zinc-800 text-white'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  Gear Requests ({demands.length})
+                </button>
+              </div>
 
-        {/* Action Buttons */}
-        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-          <button
-            type="button"
-            onClick={() => setIsSafeModalOpen(true)}
-            title="Safe Exchange Guidelines & CCTV Spots"
-            className="flex items-center space-x-1 px-3 py-1.5 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition"
-          >
-            <Shield size={13} className="text-emerald-400" />
-            <span className="hidden sm:inline">Safe Hubs</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsPosterModalOpen(true)}
-            title="Generate Printable Door / Lift Notice"
-            className="flex items-center space-x-1 px-3 py-1.5 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition"
-          >
-            <Printer size={13} className="text-amber-400" />
-            <span className="hidden sm:inline">Door Poster</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyBroadcast}
-            title="Copy formatted summary to paste into section WhatsApp groups"
-            className="flex items-center space-x-1 px-3 py-1.5 bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold transition"
-          >
-            <Copy size={13} className="text-indigo-400" />
-            <span className="hidden sm:inline">Group Text</span>
-          </button>
-
-          {activeTab === 'requests' && (
-            <button
-              type="button"
-              onClick={() => setIsDemandModalOpen(true)}
-              className="flex items-center space-x-1 px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-indigo-600/30 transition active:scale-95"
-            >
-              <Plus size={14} />
-              <span>Ask Campus</span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* SEARCH BAR & CATEGORIES */}
-      <div className="flex flex-col md:flex-row gap-4 justify-between items-center bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
-        <div className="relative w-full md:w-80">
-          <Search className="absolute left-3 top-2.5 text-slate-500" size={18} />
-          <input
-            type="text"
-            placeholder={
-              activeTab === 'marketplace'
-                ? 'Search cycles, calculators, books...'
-                : 'Search requested items...'
-            }
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-slate-800/80 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-          />
-        </div>
-
-        {activeTab === 'marketplace' && (
-          <div className="flex gap-2 overflow-x-auto w-full md:w-auto pb-1 md:pb-0 scrollbar-none">
-            {CATEGORIES.map((category) => (
               <button
-                key={category}
                 type="button"
-                onClick={() => {
-                  setSelectedCategory(category);
-                  setOnlyClearance(false);
-                }}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-medium transition whitespace-nowrap ${
-                  selectedCategory === category && !onlyClearance
-                    ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30'
-                    : 'bg-slate-800/80 text-slate-400 hover:text-white hover:bg-slate-700'
+                onClick={() => setOnlyFresh((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  onlyFresh
+                    ? 'bg-emerald-950/60 border-emerald-700/70 text-emerald-400'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
                 }`}
               >
-                {category}
+                <Sparkles size={13} />
+                <span>14d Fresh Only</span>
               </button>
+            </div>
+          </div>
+
+          {/* Category Pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            {CATEGORIES.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setSelectedCategory(category)}
+                  className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                      : 'bg-zinc-950 text-zinc-400 border-zinc-800 hover:text-zinc-200 hover:border-zinc-700'
+                  }`}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Semester Kits & Campus Spot Selector */}
+          <div className="pt-3 border-t border-zinc-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+              <span className="inline-flex items-center gap-1 text-[11px] font-mono uppercase tracking-wider text-zinc-500 mr-1 shrink-0">
+                <SlidersHorizontal size={12} /> Kits:
+              </span>
+              {SEMESTER_KITS.map((kit) => {
+                const active = selectedKit === kit.value;
+                return (
+                  <button
+                    key={kit.value}
+                    type="button"
+                    onClick={() => setSelectedKit(kit.value)}
+                    className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                    }`}
+                  >
+                    {kit.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 sm:w-64">
+                <MapPin
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none"
+                />
+                <select
+                  value={selectedSpot}
+                  onChange={(e) => setSelectedSpot(e.target.value)}
+                  aria-label="Filter by campus location"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs font-medium bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-200 focus:outline-none focus:border-emerald-600"
+                >
+                  {CAMPUS_SPOTS.map((spot) => (
+                    <option key={spot} value={spot}>
+                      {spot}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="px-2.5 py-1.5 text-xs font-medium text-zinc-400 hover:text-zinc-100 underline underline-offset-4 cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Feed Content */}
+        {loading ? (
+          <div className="py-20 flex flex-col items-center justify-center gap-3 text-zinc-500">
+            <Loader2 size={24} className="animate-spin text-emerald-500" />
+            <span className="text-xs font-mono uppercase tracking-wider">
+              Loading campus inventory...
+            </span>
+          </div>
+        ) : activeTab === 'listings' ? (
+          filteredListings.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+              {filteredListings.map((listing) => (
+                <ListingCard key={listing.id} listing={listing} />
+              ))}
+            </div>
+          ) : (
+            <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl py-16 px-6 text-center space-y-3">
+              <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-500 flex items-center justify-center mx-auto">
+                <PackageOpen size={20} />
+              </div>
+              <h3 className="text-sm font-semibold text-zinc-100">
+                No matching listings found
+              </h3>
+              <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+                Try clearing your active filters or post a gear request so hostel peers can reach out.
+              </p>
+              <div className="pt-2 flex items-center justify-center gap-2.5">
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="px-3.5 py-2 rounded-lg border border-zinc-700 text-xs font-semibold text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Clear Filters
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDemandClick}
+                  className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer"
+                >
+                  Request Gear
+                </button>
+              </div>
+            </div>
+          )
+        ) : demands.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {demands.map((demand) => (
+              <DemandCard key={demand.id} demand={demand} />
             ))}
+          </div>
+        ) : (
+          <div className="bg-zinc-900/50 border border-zinc-800 rounded-xl py-16 px-6 text-center space-y-3">
+            <h3 className="text-sm font-semibold text-zinc-100">
+              No active gear requests yet
+            </h3>
+            <p className="text-xs text-zinc-400 max-w-sm mx-auto">
+              Looking for a bicycle, scientific calculator, or drafter before mid-sems? Post what you need.
+            </p>
+            <button
+              type="button"
+              onClick={handleDemandClick}
+              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white cursor-pointer"
+            >
+              Post a Request
+            </button>
           </div>
         )}
       </div>
 
-      {/* CLEARANCE ACTIVE FILTER PILL */}
-      {onlyClearance && (
-        <div className="flex items-center gap-2 bg-rose-950/40 border border-rose-800/50 px-3 py-1.5 rounded-xl text-xs text-rose-300 w-fit">
-          <Flame size={14} className="text-rose-400" />
-          <span>Showing only Moving-Out Clearance listings</span>
-          <button
-            type="button"
-            onClick={() => setOnlyClearance(false)}
-            className="ml-2 underline font-bold hover:text-white"
-          >
-            Show All
-          </button>
-        </div>
-      )}
-
-      {/* SEMESTER / ACADEMIC KIT BUNDLES */}
-      {activeTab === 'marketplace' && (
-        <div className="flex items-center space-x-1.5 overflow-x-auto pb-1 scrollbar-none text-xs">
-          <span className="text-[11px] font-bold text-indigo-400 uppercase tracking-wider shrink-0 mr-1">
-            Kits:
-          </span>
-          {SEMESTER_BUNDLES.map((bundle) => (
-            <button
-              key={bundle}
-              type="button"
-              onClick={() => setSelectedBundle(bundle)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition ${
-                selectedBundle === bundle
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-800/60 text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              🎓 {bundle}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* KIIT LANDMARKS & HOTSPOTS FILTER */}
-      <div className="flex items-center space-x-2 overflow-x-auto pb-2 scrollbar-none">
-        {KIIT_HOTSPOTS.map((zone) => (
-          <button
-            key={zone}
-            type="button"
-            onClick={() => setSelectedZone(zone)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition ${
-              selectedZone === zone
-                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
-            }`}
-          >
-            {zone === 'All Spots' ? '🏫 All KIIT Spots' : `📍 ${zone}`}
-          </button>
-        ))}
-      </div>
-
-      {/* MAIN CONTENT AREA */}
-      {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-          {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
-            <div
-              key={n}
-              className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden animate-pulse flex flex-col h-64"
-            >
-              <div className="h-36 bg-slate-800" />
-              <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-                <div className="space-y-2">
-                  <div className="h-4 bg-slate-800 rounded w-3/4" />
-                  <div className="h-3 bg-slate-800/60 rounded w-full" />
-                </div>
-                <div className="h-5 bg-slate-800 rounded w-1/3" />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : activeTab === 'marketplace' ? (
-        filteredListings.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 bg-slate-900/30 rounded-2xl border border-dashed border-slate-800 text-center px-4">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-950/60 border border-indigo-800/60 flex items-center justify-center mb-3 text-indigo-400">
-              <PackageOpen size={24} />
-            </div>
-            <h3 className="text-white font-semibold text-base">No active listings found</h3>
-            <p className="text-slate-400 text-xs mt-1 max-w-sm">
-              {search
-                ? `No items match "${search}". Try searching another keyword or resetting filters.`
-                : onlyClearance
-                ? 'No items currently marked for urgent moving clearance.'
-                : 'Listings older than 14 days are archived automatically to ensure only fresh items on campus.'}
-            </p>
-            {(selectedCategory !== 'All' || selectedZone !== 'All Spots' || selectedBundle !== 'All Kits' || search || onlyClearance) && (
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="mt-4 text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1.5"
-              >
-                <Sparkles size={14} />
-                Reset All Filters
-              </button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-            {filteredListings.map((listing) => (
-              <ListingCard
-                key={listing.id}
-                listing={listing}
-                onSelect={(item) => navigate(`/listing/${item.id}`)}
-              />
-            ))}
-          </div>
-        )
-      ) : (
-        filteredDemands.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 bg-slate-900/30 rounded-2xl border border-dashed border-slate-800 text-center px-4">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-950/60 border border-indigo-800/60 flex items-center justify-center mb-3 text-indigo-400">
-              <Megaphone size={24} />
-            </div>
-            <h3 className="text-white font-semibold text-base">No open requests</h3>
-            <p className="text-slate-400 text-xs mt-1 max-w-sm">
-              Need a drafter, lab coat, cycle, or textbook? Ask your campus peers!
-            </p>
-            <button
-              type="button"
-              onClick={() => setIsDemandModalOpen(true)}
-              className="mt-4 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition shadow-md shadow-indigo-600/30"
-            >
-              <Plus size={14} />
-              <span>Ask Campus</span>
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-            {filteredDemands.map((demand) => (
-              <DemandCard
-                key={demand.id}
-                demand={demand}
-                onFulfill={handleFulfillDemand}
-              />
-            ))}
-          </div>
-        )
-      )}
-
-      {/* MODALS */}
-      <CreateListingModal
-        isOpen={isListingModalOpen}
-        onClose={() => setIsListingModalOpen(false)}
-      />
-
-      <CreateDemandModal
-        isOpen={isDemandModalOpen}
-        onClose={() => setIsDemandModalOpen(false)}
-        onDemandCreated={handleDemandCreated}
-      />
-
-      <SafeMeetupModal
-        isOpen={isSafeModalOpen}
-        onClose={() => setIsSafeModalOpen(false)}
-      />
-
-      <PrintableNoticeModal
-        isOpen={isPosterModalOpen}
-        onClose={() => setIsPosterModalOpen(false)}
-        userListings={listings}
-      />
-
-      {/* FOOTER CONTACT & ABOUT SECTION */}
+      {/* Footer */}
       <FooterAbout />
     </div>
   );

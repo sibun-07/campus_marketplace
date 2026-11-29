@@ -1,170 +1,97 @@
-import { useState } from 'react';
-import { MapPin, MessageSquare, AlertCircle, CheckCircle, Users, Share2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { supabase } from '../lib/supabase';
+import { MapPin, Users, MessageSquare, Share2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 
-export default function DemandCard({ demand, onFulfill }) {
-  const { user } = useAuth();
+export default function DemandCard({ demand, onUpvote }) {
   const navigate = useNavigate();
 
-  const [poolCount, setPoolCount] = useState(demand.upvote_count || 1);
-  const [hasPooled, setHasPooled] = useState(false);
-  const [pooling, setPooling] = useState(false);
-
-  const handlePoolToggle = async () => {
-    if (!user) {
-      toast.error('Please sign in to join this request pool');
-      return;
-    }
-
-    if (user.id === demand.user_id) {
-      toast.info('You started this request pool!');
-      return;
-    }
-
-    if (pooling) return;
-    setPooling(true);
-
-    try {
-      if (hasPooled) {
-        await supabase
-          .from('demand_supporters')
-          .delete()
-          .match({ demand_id: demand.id, user_id: user.id });
-
-        await supabase
-          .from('demands')
-          .update({ upvote_count: Math.max(1, poolCount - 1) })
-          .eq('id', demand.id);
-
-        setPoolCount((prev) => Math.max(1, prev - 1));
-        setHasPooled(false);
-      } else {
-        const { error } = await supabase
-          .from('demand_supporters')
-          .insert([{ demand_id: demand.id, user_id: user.id }]);
-
-        if (error && error.code !== '23505') throw error;
-
-        await supabase
-          .from('demands')
-          .update({ upvote_count: poolCount + 1 })
-          .eq('id', demand.id);
-
-        setPoolCount((prev) => prev + 1);
-        setHasPooled(true);
-        toast.success('Added you to this request pool!');
-      }
-    } catch (err) {
-      console.error(err);
-      toast.error('Could not update request pool');
-    } finally {
-      setPooling(false);
-    }
-  };
-
-  const handleShareDemand = (e) => {
-    e.stopPropagation();
-    const shareUrl = window.location.origin;
-    const message = `🚨 *KIIT Campus Request:*\nLooking for: *${demand.title}*\n📍 *Meetup Hotspot:* ${demand.campus_zone || 'Campus'}\n💰 *Target Budget:* ${demand.target_budget ? `₹${demand.target_budget}` : 'Negotiable'}\n\nGot this item? Claim it on CampusMarket: ${shareUrl}`;
-
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`, '_blank');
-    toast.success('Opening WhatsApp to share with hostel group!');
+  const handleShare = () => {
+    navigator.clipboard.writeText(window.location.href);
+    toast.success('Request link copied');
   };
 
   const handleRespond = () => {
-    if (!user) {
-      toast.error('Please sign in to contact this student');
-      return;
+    if (demand.user_id || demand.requester_id) {
+      navigate(`/chat?recipient_id=${demand.user_id || demand.requester_id}`);
+    } else {
+      toast.info('Sign in to message this student');
     }
-    if (user.id === demand.user_id) {
-      toast.info('This is your own request');
-      return;
-    }
-    navigate(`/inbox?recipient=${demand.user_id}&subject=Re: ${encodeURIComponent(demand.title)}`);
   };
 
+  const budget = demand.target_budget ?? demand.budget ?? demand.price ?? 0;
+  const wantsCount = demand.upvotes ?? demand.want_count ?? 1;
+
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between hover:border-slate-700 transition">
-      <div>
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-indigo-400 bg-indigo-950/60 border border-indigo-800/40 px-2 py-0.5 rounded-md">
-            {demand.category}
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 flex flex-col justify-between gap-4 hover:border-zinc-700 transition-colors">
+      {/* Top Row: Category & Urgency */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-zinc-400 bg-zinc-950 border border-zinc-800 px-2 py-0.5 rounded">
+            {demand.category || 'General'}
           </span>
-          {demand.urgency === 'urgent' && (
-            <span className="flex items-center gap-1 text-[10px] font-semibold text-amber-400 bg-amber-950/40 border border-amber-800/40 px-2 py-0.5 rounded-md">
-              <AlertCircle size={11} /> Urgent
+
+          {(demand.is_urgent || demand.urgent) && (
+            <span className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-amber-400 bg-amber-950/50 border border-amber-800/50 px-2 py-0.5 rounded">
+              <AlertCircle size={11} />
+              Urgent
             </span>
           )}
         </div>
 
-        <h3 className="text-white font-semibold text-sm line-clamp-1">{demand.title}</h3>
-        {demand.description && (
-          <p className="text-slate-400 text-xs mt-1 line-clamp-2">{demand.description}</p>
-        )}
+        <h3 className="text-base font-semibold text-zinc-100 leading-snug">
+          {demand.title}
+        </h3>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <div className="flex items-center space-x-1 text-[11px] font-medium text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 rounded-lg px-2.5 py-0.5">
-            <MapPin size={11} className="shrink-0" />
-            <span>{demand.campus_zone || 'Campus'}</span>
-          </div>
+        {/* Location & Upvote Chips */}
+        <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          {demand.location && (
+            <span className="inline-flex items-center gap-1 text-xs text-emerald-400 bg-emerald-950/50 border border-emerald-800/50 px-2.5 py-1 rounded-md">
+              <MapPin size={12} />
+              {demand.location}
+            </span>
+          )}
 
           <button
-            onClick={handlePoolToggle}
-            disabled={pooling}
-            title="Click to join request pool"
-            className={`flex items-center space-x-1 text-[11px] font-semibold rounded-lg px-2.5 py-0.5 transition border ${
-              hasPooled
-                ? 'bg-indigo-600 text-white border-indigo-500'
-                : 'bg-indigo-950/40 text-indigo-300 border-indigo-800/40 hover:bg-indigo-900/60'
-            }`}
+            type="button"
+            onClick={() => onUpvote?.(demand.id)}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-300 bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
           >
-            <Users size={11} />
-            <span>{poolCount} {poolCount === 1 ? 'wants this' : 'want this'}</span>
-            {!hasPooled && user?.id !== demand.user_id && (
-              <span className="text-[10px] text-indigo-300 font-bold ml-1">+1</span>
-            )}
+            <Users size={12} className="text-zinc-500" />
+            <span>{wantsCount} wants this</span>
+            <span className="text-emerald-400 font-mono font-semibold">+1</span>
           </button>
         </div>
       </div>
 
-      <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+      {/* Footer: Budget & Actions */}
+      <div className="pt-3 border-t border-zinc-800/80 flex items-end justify-between gap-3">
         <div>
-          <p className="text-[10px] text-slate-500 uppercase">Target Budget</p>
-          <span className="text-sm font-bold text-white">
-            {demand.target_budget ? `₹${demand.target_budget}` : 'Negotiable'}
+          <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+            Target Budget
+          </span>
+          <span className="text-lg font-bold text-white font-mono-num">
+            ₹{budget}
           </span>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={handleShareDemand}
-            title="Share to WhatsApp"
-            className="p-1.5 bg-slate-800 hover:bg-emerald-600 text-slate-300 hover:text-white rounded-lg transition"
+            onClick={handleShare}
+            aria-label="Share request"
+            className="p-2 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-zinc-100 transition-colors cursor-pointer"
           >
-            <Share2 size={13} />
+            <Share2 size={15} />
           </button>
 
-          {user?.id === demand.user_id ? (
-            <button
-              onClick={() => onFulfill?.(demand.id)}
-              className="flex items-center space-x-1 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium rounded-lg transition"
-            >
-              <CheckCircle size={13} />
-              <span>Mark Found</span>
-            </button>
-          ) : (
-            <button
-              onClick={handleRespond}
-              className="flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg shadow-sm transition active:scale-95"
-            >
-              <MessageSquare size={13} />
-              <span>I Have This</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={handleRespond}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <MessageSquare size={14} />
+            <span>I Have This</span>
+          </button>
         </div>
       </div>
     </div>

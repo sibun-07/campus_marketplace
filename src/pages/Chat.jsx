@@ -1,105 +1,97 @@
-import { useEffect, useState, useRef } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
-import { analyzeMessageSafety } from '../lib/gemini';
-import { Send, ArrowLeft, ExternalLink, ShieldCheck, Tag, AlertTriangle } from 'lucide-react';
+import {
+  ArrowLeft,
+  Send,
+  ShieldCheck,
+  Loader2,
+  Package,
+  MessageSquare
+} from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function Chat() {
-  const { conversationId } = useParams();
-  const { user } = useAuth();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
-  const [conversation, setConversation] = useState(null);
+  const recipientId = searchParams.get('recipient_id');
+  const listingId = searchParams.get('listing_id');
+
   const [messages, setMessages] = useState([]);
+  const [listing, setListing] = useState(null);
   const [newMessage, setNewMessage] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [safetyWarning, setSafetyWarning] = useState(null);
-  const messagesEndRef = useRef(null);
+  const [loading, setLoading] = useState(Boolean(user && recipientId));
+  const [sending, setSending] = useState(false);
 
-  // Background check for safety sentinel
-  const checkSafety = async (text) => {
-    if (!text || text.length < 5) return;
-    try {
-      const analysis = await analyzeMessageSafety(text);
-      if (analysis && analysis.isRisky) {
-        setSafetyWarning(analysis.advice);
-      }
-    } catch (err) {
-      console.error('Safety Sentinel check failed:', err);
-    }
-  };
+  const bottomRef = useRef(null);
 
-  // 1. Fetch conversation details (with linked listing & profiles)
   useEffect(() => {
-    async function loadChatContext() {
-      setLoading(true);
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  useEffect(() => {
+    if (!user || !recipientId) return;
+
+    const fetchChatData = async () => {
       try {
-        const { data: convoData, error: convoErr } = await supabase
-          .from('conversations')
-          .select(`
-            id,
-            listing_id,
-            buyer_id,
-            seller_id,
-            listings (
-              id,
-              title,
-              price,
-              images,
-              category,
-              status,
-              location
-            ),
-            buyer:profiles!conversations_buyer_id_fkey(id, full_name),
-            seller:profiles!conversations_seller_id_fkey(id, full_name)
-          `)
-          .eq('id', conversationId)
-          .maybeSingle();
+        setLoading(true);
 
-        if (convoErr) throw convoErr;
-        setConversation(convoData);
+        if (listingId) {
+          const { data: listingData } = await supabase
+            .from('listings')
+            .select('id, title, price, image_url, location')
+            .eq('id', listingId)
+            .single();
 
-        // Fetch message history
-        const { data: msgData, error: msgErr } = await supabase
+          if (listingData) setListing(listingData);
+        }
+
+        let query = supabase
           .from('messages')
           .select('*')
-          .eq('conversation_id', conversationId)
+          .or(
+            `and(sender_id.eq.${user.id},receiver_id.eq.${recipientId}),and(sender_id.eq.${recipientId},receiver_id.eq.${user.id})`
+          )
           .order('created_at', { ascending: true });
 
-        if (msgErr) throw msgErr;
-        setMessages(msgData || []);
-
-        // Optional: Run safety scan on the most recent message
-        if (msgData && msgData.length > 0) {
-          const lastMsg = msgData[msgData.length - 1];
-          checkSafety(lastMsg.content);
+        if (listingId) {
+          query = query.eq('listing_id', listingId);
         }
+
+        const { data, error } = await query;
+        if (error) throw error;
+        setMessages(data || []);
       } catch (err) {
-        console.error('Chat load error:', err);
+        console.error('Error loading chat:', err);
+        toast.error('Could not load messages');
       } finally {
         setLoading(false);
       }
-    }
+    };
 
-    if (conversationId) {
-      loadChatContext();
-    }
+    fetchChatData();
 
-    // 2. Real-time subscription to incoming messages
     const channel = supabase
-      .channel(`chat:${conversationId}`)
+      .channel(`chat-${user.id}-${recipientId}-${listingId || 'general'}`)
       .on(
         'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
-        },
+        { event: 'INSERT', schema: 'public', table: 'messages' },
         (payload) => {
-          setMessages((prev) => [...prev, payload.new]);
-          checkSafety(payload.new.content);
+          const msg = payload.new;
+          const isBetweenUsers =
+            (msg.sender_id === user.id && msg.receiver_id === recipientId) ||
+            (msg.sender_id === recipientId && msg.receiver_id === user.id);
+
+          const matchesListing = !listingId || String(msg.listing_id) === String(listingId);
+
+          if (isBetweenUsers && matchesListing) {
+            setMessages((prev) =>
+              prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]
+            );
+          }
         }
       )
       .subscribe();
@@ -107,206 +99,220 @@ export default function Chat() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [conversationId]);
-
-  // Scroll to bottom when messages update
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [user, recipientId, listingId]);
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!newMessage.trim() || !user) return;
+    const content = newMessage.trim();
+    if (!content || !user || !recipientId) return;
 
-    const text = newMessage;
-    setNewMessage('');
-
-    // Insert message into Supabase
-    const { error: sendError } = await supabase.from('messages').insert([
-      {
-        conversation_id: conversationId,
+    try {
+      setSending(true);
+      const payload = {
         sender_id: user.id,
-        content: text,
-      },
-    ]);
+        receiver_id: recipientId,
+        content,
+        ...(listingId ? { listing_id: listingId } : {})
+      };
 
-    if (!sendError) {
-      // Update conversation updated_at timestamp
-      await supabase
-        .from('conversations')
-        .update({ updated_at: new Date().toISOString() })
-        .eq('id', conversationId);
+      const { data, error } = await supabase
+        .from('messages')
+        .insert([payload])
+        .select()
+        .single();
 
-      // Check the outgoing message through the sentinel
-      checkSafety(text);
+      if (error) throw error;
+
+      if (data) {
+        setMessages((prev) =>
+          prev.some((m) => m.id === data.id) ? prev : [...prev, data]
+        );
+      }
+      setNewMessage('');
+    } catch (err) {
+      console.error('Error sending message:', err);
+      toast.error(err.message || 'Failed to send message');
+    } finally {
+      setSending(false);
     }
   };
 
-  if (loading) {
+  if (!user) {
     return (
-      <div className="flex flex-col items-center justify-center py-28 text-slate-400 space-y-3">
-        <div className="w-7 h-7 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
-        <span className="text-sm">Connecting to chat...</span>
+      <div className="min-h-[70vh] bg-[#09090B] flex flex-col items-center justify-center px-4 text-center space-y-3">
+        <h2 className="text-base font-semibold text-zinc-100">
+          Sign in to access campus chat
+        </h2>
+        <p className="text-xs text-zinc-400">
+          Coordinate meetups safely without exposing your phone number.
+        </p>
+        <Link
+          to="/"
+          className="px-4 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-semibold text-zinc-200 hover:bg-zinc-800"
+        >
+          Back to Marketplace
+        </Link>
       </div>
     );
   }
 
-  const listing = conversation?.listings;
-  const isSeller = conversation?.seller_id === user?.id;
-  const counterpartName = isSeller
-    ? conversation?.buyer?.full_name || 'Buyer'
-    : conversation?.seller?.full_name || 'Seller';
-
-  const isSold = listing?.status === 'sold';
+  if (!recipientId) {
+    return (
+      <div className="min-h-[70vh] bg-[#09090B] flex flex-col items-center justify-center px-4 text-center space-y-3">
+        <h2 className="text-base font-semibold text-zinc-100">
+          No conversation selected
+        </h2>
+        <Link
+          to="/inbox"
+          className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white"
+        >
+          Go to Inbox
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-3xl mx-auto h-[82vh] flex flex-col bg-slate-900/80 rounded-2xl border border-slate-800 shadow-xl overflow-hidden">
-      
-      {/* Top Bar: Back button + Chat partner info */}
-      <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={() => navigate('/inbox')}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition"
-            title="Back to Inbox"
-          >
-            <ArrowLeft size={18} />
-          </button>
-          <div>
-            <h2 className="text-sm font-semibold text-white leading-tight">{counterpartName}</h2>
-            <span className="text-[11px] text-slate-400 flex items-center gap-1">
-              <ShieldCheck size={12} className="text-emerald-400" />
-              {isSeller ? 'Prospective Buyer' : 'Verified Student'}
-            </span>
-          </div>
-        </div>
+    <div className="min-h-[calc(100vh-3.5rem)] bg-[#09090B] text-zinc-100 flex flex-col">
+      <div className="max-w-3xl w-full mx-auto px-4 sm:px-6 py-4 flex flex-col flex-1">
+        {/* Chat Header */}
+        <div className="bg-zinc-900 border border-zinc-800 rounded-t-xl px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate('/inbox')}
+              aria-label="Back to inbox"
+              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition-colors cursor-pointer"
+            >
+              <ArrowLeft size={16} />
+            </button>
 
-        {listing && (
-          <Link
-            to={`/listing/${listing.id}`}
-            className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 font-medium hover:underline bg-indigo-950/40 border border-indigo-900/60 px-2.5 py-1 rounded-lg transition"
-          >
-            <span>View Listing</span>
-            <ExternalLink size={13} />
-          </Link>
-        )}
-      </div>
-
-      {/* Direct Listing Product Banner */}
-      {listing && (
-        <div className="px-4 py-2.5 bg-slate-950/70 border-b border-slate-800/80 flex items-center justify-between gap-3">
-          <div className="flex items-center space-x-3 overflow-hidden">
-            <img
-              src={listing.images?.[0] || 'https://via.placeholder.com/150'}
-              alt={listing.title}
-              className={`w-11 h-11 rounded-lg object-cover bg-slate-800 border border-slate-800 shrink-0 ${
-                isSold ? 'grayscale' : ''
-              }`}
-            />
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <p className="text-xs font-semibold text-white truncate">{listing.title}</p>
-                {isSold && (
-                  <span className="text-[10px] bg-red-950/80 border border-red-800 text-red-400 px-1.5 py-0.2 rounded font-bold uppercase">
-                    Sold
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                <span className="font-semibold text-indigo-400">₹{listing.price}</span>
-                <span>•</span>
-                <span className="inline-flex items-center gap-0.5">
-                  <Tag size={10} /> {listing.category}
-                </span>
-                {listing.location && (
-                  <>
-                    <span>•</span>
-                    <span className="truncate">{listing.location}</span>
-                  </>
-                )}
+              <h1 className="text-sm font-semibold text-zinc-100 truncate">
+                Campus Peer Chat
+              </h1>
+              <div className="flex items-center gap-1.5 text-[11px] text-emerald-400">
+                <ShieldCheck size={12} />
+                <span>Private in-app chat</span>
               </div>
             </div>
           </div>
 
-          <Link
-            to={`/listing/${listing.id}`}
-            className="text-[11px] font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition shrink-0"
-          >
-            {isSold ? 'Reviews / Details' : 'Details'}
-          </Link>
+          {listing && (
+            <Link
+              to={`/listing/${listing.id}`}
+              className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-zinc-700 transition-colors max-w-[200px]"
+            >
+              {listing.image_url ? (
+                <img
+                  src={listing.image_url}
+                  alt={listing.title}
+                  className="w-7 h-7 rounded object-cover shrink-0"
+                />
+              ) : (
+                <div className="w-7 h-7 rounded bg-zinc-900 flex items-center justify-center text-zinc-500 shrink-0">
+                  <Package size={13} />
+                </div>
+              )}
+              <div className="min-w-0">
+                <span className="block text-[11px] font-medium text-zinc-200 truncate">
+                  {listing.title}
+                </span>
+                <span className="block text-[10px] font-mono-num text-emerald-400">
+                  ₹{listing.price}
+                </span>
+              </div>
+            </Link>
+          )}
         </div>
-      )}
 
-      {/* Safety Sentinel Warning Banner */}
-      {safetyWarning && (
-        <div className="px-4 py-2 bg-amber-950/60 border-b border-amber-800/80 flex items-center justify-between gap-2 text-amber-200 text-xs animate-in fade-in duration-300">
-          <div className="flex items-center gap-2">
-            <AlertTriangle size={15} className="text-amber-400 shrink-0" />
-            <span>{safetyWarning}</span>
-          </div>
-          <button
-            onClick={() => setSafetyWarning(null)}
-            className="text-amber-400 hover:text-amber-100 font-bold px-1.5 text-sm"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* Messages Scroll Area */}
-      <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-950/30">
-        {messages.length === 0 ? (
-          <div className="text-center py-16 text-xs text-slate-500">
-            No messages yet. Agree on a meetup spot (e.g., SAC, Central Library) to complete the deal!
-          </div>
-        ) : (
-          messages.map((msg) => {
-            const isMe = msg.sender_id === user?.id;
-            return (
-              <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+        {/* Messages Feed */}
+        <div className="flex-1 bg-zinc-950/70 border-x border-zinc-800 p-4 overflow-y-auto space-y-3 min-h-[55vh] max-h-[65vh]">
+          {loading ? (
+            <div className="h-full flex flex-col items-center justify-center gap-2 text-zinc-500 py-16">
+              <Loader2 size={20} className="animate-spin text-emerald-500" />
+              <span className="text-xs font-mono uppercase tracking-wider">
+                Loading messages...
+              </span>
+            </div>
+          ) : messages.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center text-center py-16 space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-500 flex items-center justify-center">
+                <MessageSquare size={18} />
+              </div>
+              <p className="text-xs font-medium text-zinc-300">
+                Start the conversation
+              </p>
+              <p className="text-[11px] text-zinc-500 max-w-xs">
+                Ask about item condition or suggest a daytime meetup at Campus 3 Library or Food Court.
+              </p>
+            </div>
+          ) : (
+            messages.map((msg) => {
+              const isMine = msg.sender_id === user.id;
+              return (
                 <div
-                  className={`max-w-[75%] px-4 py-2 rounded-2xl text-sm leading-relaxed ${
-                    isMe
-                      ? 'bg-indigo-600 text-white rounded-br-none shadow-md shadow-indigo-600/10'
-                      : 'bg-slate-800 text-slate-200 rounded-bl-none border border-slate-700/60'
-                  }`}
+                  key={msg.id}
+                  className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
                 >
-                  <p>{msg.content}</p>
                   <div
-                    className={`text-[10px] mt-1 text-right ${
-                      isMe ? 'text-indigo-200/70' : 'text-slate-500'
+                    className={`max-w-[78%] rounded-xl px-3.5 py-2 text-sm leading-relaxed ${
+                      isMine
+                        ? 'bg-emerald-600 text-white rounded-br-sm'
+                        : 'bg-zinc-900 border border-zinc-800 text-zinc-100 rounded-bl-sm'
                     }`}
                   >
-                    {new Date(msg.created_at).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })}
+                    <p className="whitespace-pre-wrap break-words">
+                      {msg.content}
+                    </p>
+                    {msg.created_at && (
+                      <span
+                        className={`block text-[10px] font-mono mt-1 text-right ${
+                          isMine ? 'text-emerald-100/80' : 'text-zinc-500'
+                        }`}
+                      >
+                        {new Date(msg.created_at).toLocaleTimeString('en-IN', {
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </span>
+                    )}
                   </div>
                 </div>
-              </div>
-            );
-          })
-        )}
-        <div ref={messagesEndRef} />
-      </div>
+              );
+            })
+          )}
+          <div ref={bottomRef} />
+        </div>
 
-      {/* Chat Input Bar */}
-      <form onSubmit={handleSend} className="p-3 bg-slate-900 border-t border-slate-800 flex gap-2">
-        <input
-          type="text"
-          value={newMessage}
-          onChange={(e) => setNewMessage(e.target.value)}
-          placeholder="Propose a campus meetup place or ask about the item..."
-          className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition"
-        />
-        <button
-          type="submit"
-          disabled={!newMessage.trim()}
-          className="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:hover:bg-indigo-600 text-white p-2.5 rounded-xl transition flex items-center justify-center"
+        {/* Message Composer */}
+        <form
+          onSubmit={handleSend}
+          className="bg-zinc-900 border border-zinc-800 rounded-b-xl p-3 flex items-center gap-2"
         >
-          <Send size={18} />
-        </button>
-      </form>
+          <input
+            type="text"
+            value={newMessage}
+            onChange={(e) => setNewMessage(e.target.value)}
+            placeholder="Write a message or propose a meetup spot..."
+            className="flex-1 px-3.5 py-2 text-sm bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-emerald-600 transition-colors"
+          />
+          <button
+            type="submit"
+            disabled={sending || !newMessage.trim()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            {sending ? (
+              <Loader2 size={15} className="animate-spin" />
+            ) : (
+              <>
+                <span>Send</span>
+                <Send size={14} />
+              </>
+            )}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

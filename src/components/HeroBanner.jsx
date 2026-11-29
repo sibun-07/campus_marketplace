@@ -1,106 +1,120 @@
-import { Sparkles, ShieldCheck, Zap, ArrowRight, BookOpen, Bike, Wrench, Flame } from 'lucide-react';
+import {
+  ArrowRight,
+  ShieldCheck,
+  Clock,
+  Bike,
+  Ruler,
+  BookOpen,
+  Flame
+} from 'lucide-react';
 
-export default function HeroBanner({ onExploreCategory, onPostItem, onAskCampus }) {
-  const QUICK_SHORTCUTS = [
-    { label: 'Bicycles', icon: Bike, cat: 'Bicycles & Mobility', color: 'from-emerald-500/20 to-emerald-950/40 text-emerald-400 border-emerald-800/40' },
-    { label: 'Lab Coats & Drafters', icon: Wrench, cat: 'Lab Coats, Drafters & Kits', color: 'from-indigo-500/20 to-indigo-950/40 text-indigo-400 border-indigo-800/40' },
-    { label: 'Handwritten Notes & PYQs', icon: BookOpen, cat: 'Textbooks & Notes', color: 'from-amber-500/20 to-amber-950/40 text-amber-400 border-amber-800/40' },
-    { label: 'Moving Out Clearance', icon: Flame, cat: 'All', isClearance: true, color: 'from-rose-500/20 to-rose-950/40 text-rose-400 border-rose-800/40' },
+export default function HeroBanner({
+  onOpenSell,
+  onOpenDemand,
+  onSelectCategory
+}) {
+  const quickCategories = [
+    { label: 'Bicycles', value: 'Bicycles & Mobility', icon: Bike },
+    { label: 'Lab Coats & Drafters', value: 'Lab Coats, Drafters & Kits', icon: Ruler },
+    { label: 'Handwritten Notes & PYQs', value: 'Textbooks & Notes', icon: BookOpen },
+    { label: 'Moving Out Clearance', value: 'Clearance', icon: Flame }
   ];
 
   return (
-    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-b from-slate-900 via-slate-900/90 to-slate-950 border border-slate-800/80 p-6 sm:p-8 shadow-2xl">
-      {/* Background Glow */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-32 bg-indigo-600/15 blur-[100px] pointer-events-none rounded-full" />
+    <section className="bg-[#09090B] border-b border-zinc-800">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          {/* Left: Editorial Headline & Actions */}
+          <div className="lg:col-span-7 space-y-4">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-950/60 border border-emerald-800/60 text-emerald-400 text-[11px] font-mono uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>KIIT University Peer Exchange</span>
+            </div>
 
-      <div className="relative z-10 flex flex-col md:flex-row items-center justify-between gap-6">
-        
-        {/* Left Headline */}
-        <div className="space-y-3 max-w-xl text-center md:text-left">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-950/60 border border-indigo-700/50 text-[11px] font-semibold text-indigo-300">
-            <Sparkles size={12} className="text-indigo-400" />
-            <span>Built exclusively for KIIT University</span>
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-50 leading-[1.15]">
+              Buy, sell &amp; pass down gear{' '}
+              <span className="text-emerald-400">hostel-to-hostel.</span>
+            </h1>
+
+            <p className="text-sm text-zinc-400 max-w-xl leading-relaxed">
+              Verified student exchanges across KP, QC, and campus hubs. Zero brokers,
+              bicycle frame tracking, and direct senior-to-junior pricing.
+            </p>
+
+            {/* Primary & Secondary CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => onOpenSell?.()}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <span>Sell an Item</span>
+                <ArrowRight size={16} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onOpenDemand?.()}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 border border-zinc-800 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <span>Request Gear</span>
+              </button>
+            </div>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
-            Buy, Sell & Pass Down Gear <br className="hidden sm:inline" />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-sky-300 to-emerald-400">
-              Hostel-to-Hostel. Zero Brokers.
-            </span>
-          </h1>
+          {/* Right: Compact Trust Rules */}
+          <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+            <div className="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800 flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-400 shrink-0">
+                <ShieldCheck size={16} />
+              </div>
+              <div>
+                <h3 className="text-xs font-bold text-zinc-100 uppercase tracking-wider">
+                  No Public Phone Numbers
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                  Chat in-app and meet at verified CCTV campus spots without WhatsApp spam.
+                </p>
+              </div>
+            </div>
 
-          <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
-            Verified KIIT student exchanges. Safe CCTV meetup spots, bicycle ownership tracking, and peer prices from graduating seniors.
-          </p>
-
-          {/* Call-to-actions */}
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
-            <button
-              onClick={onPostItem}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-bold shadow-lg shadow-indigo-600/25 transition active:scale-95 flex items-center gap-1.5"
-            >
-              <span>Sell an Item</span>
-              <ArrowRight size={14} />
-            </button>
-
-            <button
-              onClick={onAskCampus}
-              className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition flex items-center gap-1.5"
-            >
-              <Zap size={14} className="text-amber-400" />
-              <span>Ask Campus for Gear</span>
-            </button>
+            <div className="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800 flex items-start gap-3">
+              <div className="p-2 rounded-lg bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 shrink-0">
+                <Clock size={16} />
+              </div>
+              <div>
+                <h3 className="text-xs font-bold text-zinc-100 uppercase tracking-wider">
+                  14-Day Freshness Guarantee
+                </h3>
+                <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                  Old or already-sold posts expire automatically so only active gear shows up.
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Right Feature Highlights: Trust & Security */}
-        <div className="w-full md:w-auto flex flex-col gap-2.5 bg-slate-950/60 border border-slate-800/80 p-4 rounded-2xl sm:min-w-[260px]">
-          <div className="flex items-center gap-2.5 text-xs text-slate-300">
-            <div className="p-1.5 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-400">
-              <ShieldCheck size={16} />
-            </div>
-            <div>
-              <p className="font-bold text-white">No Public Phone Numbers</p>
-              <p className="text-[10px] text-slate-400">Stay safe from WhatsApp spam</p>
-            </div>
-          </div>
-
-          <div className="h-px bg-slate-800" />
-
-          <div className="flex items-center gap-2.5 text-xs text-slate-300">
-            <div className="p-1.5 rounded-lg bg-indigo-950/60 border border-indigo-800/50 text-indigo-400">
-              <Zap size={16} />
-            </div>
-            <div>
-              <p className="font-bold text-white">14-Day Fresh Guarantee</p>
-              <p className="text-[10px] text-slate-400">Zero dead or already-sold listings</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Quick Freshmen Shortcuts */}
-      <div className="mt-6 pt-5 border-t border-slate-800/80">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-          Fast Campus Essentials:
-        </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-          {QUICK_SHORTCUTS.map((sc) => {
-            const Icon = sc.icon;
+        {/* Bottom Strip: Quick Category Filters */}
+        <div className="mt-7 pt-5 border-t border-zinc-800/80 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mr-1">
+            Quick Filter:
+          </span>
+          {quickCategories.map((item) => {
+            const Icon = item.icon;
             return (
               <button
-                key={sc.label}
-                onClick={() => onExploreCategory(sc.cat)}
-                className={`flex items-center space-x-2.5 p-2.5 rounded-xl border bg-gradient-to-r ${sc.color} hover:brightness-110 transition text-left`}
+                key={item.label}
+                type="button"
+                onClick={() => onSelectCategory?.(item.value)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-300 transition-colors cursor-pointer"
               >
-                <Icon size={16} className="shrink-0" />
-                <span className="text-xs font-bold leading-tight truncate">{sc.label}</span>
+                <Icon size={13} className="text-emerald-400" />
+                <span>{item.label}</span>
               </button>
             );
           })}
         </div>
       </div>
-
-    </div>
+    </section>
   );
 }

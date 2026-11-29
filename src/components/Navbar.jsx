@@ -1,144 +1,70 @@
-import { useState } from 'react';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { Plus, MessageSquare, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import AuthModal from './AuthModal';
-import CreateListingModal from './CreateListingModal';
-import { MessageSquare, PlusCircle, LogOut, Home, User } from 'lucide-react';
-import { toast } from 'sonner';
 
-export default function Navbar() {
-  const { user, signOut } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
-
-  const handleSignOut = async () => {
-    await signOut();
-    toast.success('Signed out successfully');
-    navigate('/');
-  };
-
-  const handleOpenCreate = () => {
-    if (!user) {
-      toast.error('Please sign in to post an item');
-      setIsAuthOpen(true);
-    } else {
-      setIsCreateOpen(true);
-    }
-  };
+export default function Navbar({ onOpenSell, onOpenAuth }) {
+  const { user } = useAuth();
 
   return (
-    <>
-      {/* Desktop & Tablet Top Navigation */}
-      <header className="sticky top-0 z-40 w-full bg-slate-950/80 backdrop-blur-md border-b border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center space-x-2.5 group">
-            {/* Custom Logo from /public/logo.png */}
-            <div className="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center overflow-hidden p-1 group-hover:scale-105 transition-transform flex-shrink-0">
-              <img
-                src="/logo.png"
-                alt="CampusMarket Logo"
-                className="w-full h-full object-contain"
-              />
-            </div>
-            <span className="text-lg font-bold bg-gradient-to-r from-white via-slate-100 to-slate-400 bg-clip-text text-transparent">
+    <header className="sticky top-0 z-40 bg-[#09090B]/90 backdrop-blur-md border-b border-zinc-800">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+        {/* Brand Wordmark */}
+        <Link to="/" className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-md bg-emerald-600 text-white flex items-center justify-center font-mono font-bold text-xs">
+            CM
+          </div>
+          <div className="flex items-baseline gap-2">
+            <span className="font-bold text-sm tracking-tight text-zinc-100">
               CampusMarket
             </span>
-          </Link>
-
-          <div className="hidden sm:flex items-center space-x-3">
-            <button
-              onClick={handleOpenCreate}
-              className="flex items-center space-x-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-indigo-600/20 transition active:scale-95"
-            >
-              <PlusCircle size={16} />
-              <span>Sell Item</span>
-            </button>
-
-            {user ? (
-              <>
-                <Link
-                  to="/inbox"
-                  className={`p-2 rounded-xl border transition ${
-                    location.pathname.startsWith('/inbox') || location.pathname.startsWith('/chat')
-                      ? 'bg-slate-800 border-indigo-500/40 text-indigo-400'
-                      : 'border-slate-800 hover:bg-slate-900 text-slate-400 hover:text-white'
-                  }`}
-                  title="Messages"
-                >
-                  <MessageSquare size={18} />
-                </Link>
-
-                <button
-                  onClick={handleSignOut}
-                  className="p-2 rounded-xl border border-slate-800 hover:bg-slate-900 text-slate-400 hover:text-red-400 transition"
-                  title="Sign Out"
-                >
-                  <LogOut size={18} />
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={() => setIsAuthOpen(true)}
-                className="px-4 py-2 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-200 text-xs font-medium transition"
-              >
-                Sign In
-              </button>
-            )}
+            <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-900 border border-zinc-800 px-1.5 py-0.5 rounded">
+              KIIT
+            </span>
           </div>
-        </div>
-      </header>
-
-      {/* Mobile Bottom Navigation Bar (< 640px) */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-lg border-t border-slate-800 px-6 py-2 flex items-center justify-around">
-        <Link
-          to="/"
-          className={`flex flex-col items-center py-1 text-[10px] ${
-            location.pathname === '/' ? 'text-indigo-400 font-semibold' : 'text-slate-400'
-          }`}
-        >
-          <Home size={20} />
-          <span>Feed</span>
         </Link>
 
-        <button
-          onClick={handleOpenCreate}
-          className="flex flex-col items-center py-1 text-[10px] text-indigo-400 font-semibold"
-        >
-          <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center -mt-4 shadow-lg shadow-indigo-600/40">
-            <PlusCircle size={20} />
-          </div>
-          <span>Sell</span>
-        </button>
+        {/* Actions */}
+        <div className="flex items-center gap-2.5">
+          {user && (
+            <Link
+              to="/inbox"
+              className="p-2 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-900 rounded-lg transition-colors"
+              title="Messages"
+            >
+              <MessageSquare size={18} />
+            </Link>
+          )}
 
-        {user ? (
-          <Link
-            to="/inbox"
-            className={`flex flex-col items-center py-1 text-[10px] ${
-              location.pathname.startsWith('/inbox') || location.pathname.startsWith('/chat')
-                ? 'text-indigo-400 font-semibold'
-                : 'text-slate-400'
-            }`}
-          >
-            <MessageSquare size={20} />
-            <span>Chats</span>
-          </Link>
-        ) : (
           <button
-            onClick={() => setIsAuthOpen(true)}
-            className="flex flex-col items-center py-1 text-[10px] text-slate-400"
+            type="button"
+            onClick={onOpenSell}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
           >
-            <User size={20} />
-            <span>Sign In</span>
+            <Plus size={15} />
+            <span>List Item</span>
           </button>
-        )}
-      </nav>
 
-      {/* Modals */}
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
-      <CreateListingModal isOpen={isCreateOpen} onClose={() => setIsCreateOpen(false)} />
-    </>
+          {!user ? (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-zinc-700 text-zinc-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer"
+            >
+              Sign In
+            </button>
+          ) : (
+            <Link
+              to="/inbox"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-zinc-900 text-zinc-200 border border-zinc-800 hover:border-zinc-700 transition-colors"
+            >
+              <Shield size={13} className="text-emerald-500" />
+              <span className="max-w-[100px] truncate">
+                {user.email?.split('@')[0]}
+              </span>
+            </Link>
+          )}
+        </div>
+      </div>
+    </header>
   );
 }

@@ -586,10 +586,10 @@ Return ONLY valid JSON in this exact format:
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
 
-      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl">
+      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-zinc-800 bg-zinc-900 p-6 text-slate-100 shadow-2xl">
 
         {/* HEADER */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
 
           <div>
             <h2 className="text-lg font-bold text-white">
@@ -628,7 +628,7 @@ Return ONLY valid JSON in this exact format:
                 type="button"
                 onClick={handleAiOptimize}
                 disabled={aiAnalyzing || loading}
-                className="flex items-center gap-1 text-[11px] font-medium text-indigo-400 transition hover:text-indigo-300 disabled:opacity-50"
+                className="flex items-center gap-1 text-[11px] font-medium text-emerald-400 transition hover:text-indigo-300 disabled:opacity-50"
               >
                 {aiAnalyzing ? (
                   <Loader2
@@ -654,7 +654,7 @@ Return ONLY valid JSON in this exact format:
               placeholder="e.g., Hercules Gear Cycle / Casio fx-991EX"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
             />
           </div>
 
@@ -673,7 +673,7 @@ Return ONLY valid JSON in this exact format:
                 placeholder="250"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
               />
             </div>
 
@@ -693,7 +693,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setOriginalPrice(e.target.value)
                 }
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
               />
             </div>
 
@@ -707,7 +707,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setCategory(e.target.value)
                 }
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
               >
                 {LISTING_CATEGORIES.map((cat) => (
                   <option
@@ -744,7 +744,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setIsClearance(e.target.checked)
                 }
-                className="h-4 w-4 cursor-pointer rounded border-slate-700 bg-slate-950 text-orange-500"
+                className="h-4 w-4 cursor-pointer rounded border-zinc-700 bg-zinc-950 text-orange-500"
               />
             </div>
 
@@ -760,7 +760,7 @@ Return ONLY valid JSON in this exact format:
                   onChange={(e) =>
                     setClearanceHours(e.target.value)
                   }
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-orange-500 focus:outline-none"
                 >
                   <option value="6">6 hours</option>
                   <option value="12">12 hours</option>
@@ -790,7 +790,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setFrameSerialNo(e.target.value)
                 }
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
               />
 
               <div className="grid grid-cols-2 gap-2">
@@ -805,7 +805,7 @@ Return ONLY valid JSON in this exact format:
                     onChange={(e) =>
                       setBikeTires(e.target.value)
                     }
-                    className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2 text-xs text-white"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-xs text-white"
                   >
                     <option>Brand New</option>
                     <option>Good / Inflated</option>
@@ -823,7 +823,7 @@ Return ONLY valid JSON in this exact format:
                     onChange={(e) =>
                       setBikeBrakes(e.target.value)
                     }
-                    className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2 text-xs text-white"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-xs text-white"
                   >
                     <option>Fully Functional</option>
                     <option>Soft / Needs Pad Change</option>
@@ -842,7 +842,7 @@ Return ONLY valid JSON in this exact format:
                   onChange={(e) =>
                     setBikeGears(e.target.value)
                   }
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2 text-xs text-white"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-xs text-white"
                 >
                   <option>
                     Smooth Shifting / Non-Gear
@@ -863,7 +863,7 @@ Return ONLY valid JSON in this exact format:
                   onChange={(e) =>
                     setBikeLock(e.target.checked)
                   }
-                  className="h-4 w-4 rounded border-slate-700 bg-slate-950"
+                  className="h-4 w-4 rounded border-zinc-700 bg-zinc-950"
                 />
 
                 <span>
@@ -888,7 +888,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setSyllabusYear(e.target.value)
                 }
-                className="w-full rounded-lg border border-slate-800 bg-slate-950 p-2 text-xs text-white"
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-xs text-white"
               >
                 <option value="2024-2025 Revised Autonomous Scheme">
                   2024-2025 Revised Autonomous Scheme
@@ -907,7 +907,7 @@ Return ONLY valid JSON in this exact format:
                   onChange={(e) =>
                     setIncludesPyq(e.target.checked)
                   }
-                  className="h-4 w-4 rounded border-slate-700 bg-slate-950"
+                  className="h-4 w-4 rounded border-zinc-700 bg-zinc-950"
                 />
 
                 <span>
@@ -920,7 +920,7 @@ Return ONLY valid JSON in this exact format:
           )}
 
           {/* DELIVERY */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
 
             <div className="flex items-center justify-between">
 
@@ -941,7 +941,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setOffersDelivery(e.target.checked)
                 }
-                className="h-4 w-4 cursor-pointer rounded border-slate-700 bg-slate-900"
+                className="h-4 w-4 cursor-pointer rounded border-zinc-700 bg-zinc-900"
               />
 
             </div>
@@ -960,7 +960,7 @@ Return ONLY valid JSON in this exact format:
                   onChange={(e) =>
                     setDeliveryTip(e.target.value)
                   }
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs text-white"
                 />
 
               </div>
@@ -969,12 +969,12 @@ Return ONLY valid JSON in this exact format:
           </div>
 
           {/* BUYBACK */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-3">
 
             <div className="flex items-center justify-between">
 
               <div>
-                <label className="flex items-center gap-1 text-xs font-bold text-indigo-400">
+                <label className="flex items-center gap-1 text-xs font-bold text-emerald-400">
                   <RotateCcw size={14} />
                   Promised Buy-Back
                 </label>
@@ -990,7 +990,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setHasBuyback(e.target.checked)
                 }
-                className="h-4 w-4 cursor-pointer rounded border-slate-700 bg-slate-900"
+                className="h-4 w-4 cursor-pointer rounded border-zinc-700 bg-zinc-900"
               />
 
             </div>
@@ -1010,7 +1010,7 @@ Return ONLY valid JSON in this exact format:
                   onChange={(e) =>
                     setBuybackPrice(e.target.value)
                   }
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs text-white"
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs text-white"
                 />
 
               </div>
@@ -1036,7 +1036,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setCampusZone(e.target.value)
                 }
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
               >
                 {PICKUP_HOTSPOTS.map((zone) => (
                   <option
@@ -1065,7 +1065,7 @@ Return ONLY valid JSON in this exact format:
                 onChange={(e) =>
                   setMeetupWindow(e.target.value)
                 }
-                className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
               >
                 {MEETUP_WINDOWS.map((window) => (
                   <option
@@ -1093,7 +1093,7 @@ Return ONLY valid JSON in this exact format:
               onChange={(e) =>
                 setTargetSemester(e.target.value)
               }
-              className="w-full rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
             >
               {SEMESTER_BUNDLES?.map((bundle) => (
                 <option
@@ -1122,7 +1122,7 @@ Return ONLY valid JSON in this exact format:
               onChange={(e) =>
                 setDescription(e.target.value)
               }
-              className="w-full resize-none rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full resize-none rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-sm text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"
             />
 
             <div className="mt-1 text-right text-[10px] text-slate-600">
@@ -1147,7 +1147,7 @@ Return ONLY valid JSON in this exact format:
             />
 
             {imagePreview ? (
-              <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800 bg-slate-950">
+              <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
 
                 <img
                   src={imagePreview}
@@ -1170,7 +1170,7 @@ Return ONLY valid JSON in this exact format:
                 onClick={() =>
                   fileInputRef.current?.click()
                 }
-                className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-800 bg-slate-950/40 p-5 text-slate-400 hover:border-slate-700"
+                className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-zinc-800 bg-zinc-950/40 p-5 text-slate-400 hover:border-zinc-700"
               >
                 <Upload
                   size={22}
@@ -1190,7 +1190,7 @@ Return ONLY valid JSON in this exact format:
           </div>
 
           {/* ACTIONS */}
-          <div className="flex items-center justify-end space-x-3 border-t border-slate-800 pt-3">
+          <div className="flex items-center justify-end space-x-3 border-t border-zinc-800 pt-3">
 
             <button
               type="button"
@@ -1204,7 +1204,7 @@ Return ONLY valid JSON in this exact format:
             <button
               type="submit"
               disabled={loading || aiAnalyzing}
-              className="flex items-center space-x-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex items-center space-x-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
 
               {loading && (
